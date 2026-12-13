@@ -6920,19 +6920,18 @@
   "a9c009ddc444e832": "닫기",
   "969c6dfdfacd5f51": "확인 필요",
   "8e87a705b94895b2": "실행 중",
-  "7e75d766a3f2e58f": ["Hide tab: ", ["title"]],
-  "7a44f4cd7ddd95ec": [
+  "2f9f7ad215e38cfe": ["Discard draft: ", ["title"]],
+  "dec9d2595db83eaf": ["Settle chat: ", ["title"]],
+  "86ef51d306bffae7": [
     [
       "count",
       "plural",
       {
-        "=0": "Hidden tabs",
         "one": [["count"], " more session"],
         "other": [["count"], " more sessions"]
       }
     ]
   ],
-  "8f27f2e09d5f29f2": ["Hidden in this strip (", ["count"], ")"],
   "d1fd8d94bcd1e5e3": [
     [
       "count",
@@ -6943,6 +6942,8 @@
       }
     ]
   ],
+  "c0fdec02e3c4dd8b": "Unsettle",
+  "3bab8cca7f5d8f73": "Settle",
   "3da73251e71a30f9": "보관",
   "c8f1a564df775b96": "이름 바꾸기",
   "be0fe248b7107c31": "Move to another group",
@@ -7428,6 +7429,20 @@
   "0f653542ff9c0cae": [["serverLabel"], ": ", ["action"]],
   "f8725d62bc72896d": "정보 → 업데이트 트랙에서 트랙을 전환하세요",
   "048a22fa4de22f96": "이 서버를 업데이트하려면 해당 머신의 데스크톱 앱을 업데이트하세요.",
+  "e3a2cab7d6be085f": "By group",
+  "063078e9c84e928c": "Recently settled",
+  "6e877b0f8c1cf78e": "그룹 없음",
+  "56c6c7bb6961d700": ["Unsettle: ", ["title"]],
+  "6bec0493b849c725": "Unsettle",
+  "d116b36456bad76f": "Could not unsettle",
+  "828d9e4b07e1083a": "Loading settled sessions",
+  "e76343884cd299e4": "Settled sessions",
+  "b4641f392c91aaba": "Could not load settled sessions",
+  "54aa046892677e0e": "다시 시도",
+  "44bf01d0bc84e5bc": "No settled sessions",
+  "5a7ed929b00b2654": "When you settle a session, it shows up here and can come back.",
+  "77fed4d786b67de1": "Could not load more",
+  "d39f4427827563b3": "더 불러오기",
   "8df5e79b235d946a": ["다시 생성하는 중… (", ["count"], ")"],
   "d5c00487eb087c4c": ["제목 다시 생성(", ["count"], ")"],
   "b94750dcbef2bb4d": ["고정 해제(", ["count"], ")"],
@@ -7482,7 +7497,6 @@
   "fda0450ccea561e4": "이 스레드들의 대화 기록이 영구적으로 삭제됩니다.",
   "2f1902bea5d4da3c": "스레드를 삭제하지 못했습니다",
   "acddde18cffaf642": "그룹으로 이동",
-  "6e877b0f8c1cf78e": "그룹 없음",
   "d8110806b37e275e": "스레드를 만들 수 없습니다",
   "d83ad0e030e11756": "프로젝트 생성됨",
   "34a59f5a86403a52": "스레드를 프로젝트로 전환할 수 없습니다",
@@ -8993,7 +9007,6 @@
   ],
   "bb5a5ea74c0d66a4": "이 ChatGPT 연결에서는 Fast와 Ultrafast를 사용할 수 없습니다. 계정에서 지원하는 속도 옵션을 사용하려면 기존 Codex CLI 로그인을 사용하세요.",
   "5c0eb4217bb673bd": "ChatGPT 요금제 사용 중",
-  "c83302e59dd9c71f": "완료",
   "5ccdfad88d67abce": "스레드 탐색 경로",
   "e250dd3ecc9f364a": ["상위 스레드 열기: ", ["title"]],
   "8db02b98d4297404": [["title"], " 스레드 작업"],
@@ -10239,7 +10252,6 @@
   "99203222db28dd1c": "이 사본은 읽기 전용입니다.",
   "be370e07948a1bd6": [["machine"], "에서 열기"],
   "8b89c0dbe806dc05": [["machine"], "(으)로 이동할 수 없습니다"],
-  "54aa046892677e0e": "다시 시도",
   "ad21c43bec138cbf": ["스레드를 ", ["machine"], "(으)로 이동할 수 없습니다"],
   "eb1ec0903b8ed338": "이 머신에는 연결된 머신이 없습니다.",
   "36b67972144524cb": "설정에서 연결하기",
@@ -14919,7 +14931,6 @@
   "d732f806391636c1": "가져오기",
   "fb985d2dcf1206af": "삭제하는 중",
   "c6ab5df45811c818": "삭제",
-  "d39f4427827563b3": "더 불러오기",
   "cf976c825778a4fd": "제공자 나열",
   "4e039697e2ab9f67": "ACP 제공자용 프로젝트",
   "6d408ae8f8b413c5": "사용 안 함",
@@ -20630,6 +20641,8 @@
   "0308bab3285da649": "미뤄짐",
   "8e4718c779c60cce": "완료됨",
   "77c0f975e83753fb": "문제",
+  "cff39bc1fb609322": "Sort",
+  "b53fe751b5b26f97": "Most recent",
   "256148f1a73c1d67": "채팅 상태",
   "7b79d961477d4e6b": "확인 필요",
   "e62bd54fd0c2647c": "추가 상태 필터",
@@ -20797,6 +20810,7 @@
   "cd23bfc604d8ef62": "채팅 다시 열기",
   "ac6c0977de8b4c37": "다시 열기",
   "6a80d673b6819ae7": "재개",
+  "c83302e59dd9c71f": "완료",
   "a8f30f631e2b010e": "환경과의 동기화를 기다리는 중",
   "374dac09151d4578": "대기 중",
   "aca5896600bf173e": "현재 다른 브랜치를 체크아웃한 상태입니다.",

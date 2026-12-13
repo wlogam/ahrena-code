@@ -15,8 +15,9 @@ const TABS: readonly GroupTabItem[] = [
 function setup(overrides: Partial<GroupTabsProps> = {}) {
   const handlers = {
     onSelect: vi.fn(),
-    onHide: vi.fn(),
-    onUnhide: vi.fn(),
+    onSettle: vi.fn(),
+    onUnsettle: vi.fn(),
+    onDiscard: vi.fn(),
     onArchive: vi.fn(),
     onRename: vi.fn(),
     onMove: vi.fn(),
@@ -27,7 +28,6 @@ function setup(overrides: Partial<GroupTabsProps> = {}) {
     label: "Retro",
     tabs: TABS,
     activeId: "a",
-    hiddenTabs: [],
     ...handlers,
     ...overrides,
   };
@@ -68,22 +68,29 @@ it("draws nothing for fewer than two visible tabs", async () => {
   expect(screen.container.querySelector('[role="tablist"]')).toBeNull();
 });
 
-it("marks an open archived session as dimmed without a hide button, and a draft as hideable", async () => {
+it("dims an open archived or settled session and one being settled, none with a close button, and a draft's close discards it", async () => {
   await wide();
-  const { props } = setup({
+  const { props, handlers } = setup({
     tabs: [
       { id: "a", title: "Ativa A" },
       { id: "z", title: "Antiga", archived: true },
+      { id: "s", title: "Encerrada", settled: true },
+      { id: "p", title: "Pendente", settling: true },
       { id: "r", title: "Rascunho", draft: true },
     ],
     activeId: "z",
   });
   await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
-  await expect
-    .element(page.getByRole("button", { name: "Hide tab: Antiga" }))
-    .not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Hide tab: Rascunho" })).toBeVisible();
-  await expect.element(page.getByRole("tab", { name: "Antiga" })).toHaveClass(/italic/);
+  for (const title of ["Antiga", "Encerrada", "Pendente"]) {
+    await expect
+      .element(page.getByRole("button", { name: `Settle chat: ${title}` }))
+      .not.toBeInTheDocument();
+    await expect.element(page.getByRole("tab", { name: title })).toHaveClass(/italic/);
+  }
+  await expect.element(page.getByRole("button", { name: "Settle chat: Ativa A" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Discard draft: Rascunho" }));
+  expect(handlers.onDiscard).toHaveBeenCalledWith("r");
+  expect(handlers.onSettle).not.toHaveBeenCalled();
   await expect.element(page.getByRole("tab", { name: "Rascunho" })).toHaveClass(/italic/);
 });
 
@@ -101,21 +108,22 @@ it("shows only the active tab's title while the group loads, without extra tab r
   expect(screen.container.querySelectorAll("[data-loading-tab]")).toHaveLength(2);
 });
 
-it("selects, hides and creates through the callbacks", async () => {
+it("selects, settles and creates through the callbacks", async () => {
   await wide();
   const { props, handlers } = setup();
   await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
   await userEvent.click(page.getByRole("tab", { name: "Status Preview" }));
   expect(handlers.onSelect).toHaveBeenCalledWith("d");
-  await userEvent.click(page.getByRole("button", { name: "Hide tab: Status Preview" }));
-  expect(handlers.onHide).toHaveBeenCalledWith("d");
+  await userEvent.click(page.getByRole("button", { name: "Settle chat: Status Preview" }));
+  expect(handlers.onSettle).toHaveBeenCalledWith("d");
+  expect(page.getByRole("button", { name: /^Hide tab/ }).elements()).toHaveLength(0);
   await userEvent.click(page.getByRole("button", { name: "New chat in group" }));
   expect(handlers.onNew).toHaveBeenCalledOnce();
   await userEvent.click(page.getByRole("button", { name: "Retro" }));
   expect(handlers.onLabelClick).toHaveBeenCalledOnce();
 });
 
-it("moves focus with the arrow keys, Home and End, and hides with Delete", async () => {
+it("moves focus with the arrow keys, Home and End, and settles with Delete and Backspace", async () => {
   await wide();
   const { props, handlers } = setup();
   await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
@@ -136,7 +144,9 @@ it("moves focus with the arrow keys, Home and End, and hides with Delete", async
     "-1",
   );
   await userEvent.keyboard("{ArrowRight}{Delete}");
-  expect(handlers.onHide).toHaveBeenCalledWith("b");
+  expect(handlers.onSettle).toHaveBeenCalledWith("b");
+  await userEvent.keyboard("{Backspace}");
+  expect(handlers.onSettle).toHaveBeenCalledTimes(2);
 });
 
 it("opens the tab menu with the right button and with Shift+F10", async () => {
@@ -144,8 +154,12 @@ it("opens the tab menu with the right button and with Shift+F10", async () => {
   const { props, handlers } = setup();
   await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
   await userEvent.click(page.getByRole("tab", { name: "Status Preview" }), { button: "right" });
+  await expect.element(page.getByRole("menuitem", { name: "Settle" })).toBeVisible();
   await expect.element(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
   await expect.element(page.getByRole("menuitem", { name: "Move to another group" })).toBeVisible();
+  await userEvent.click(page.getByRole("menuitem", { name: "Settle" }));
+  expect(handlers.onSettle).toHaveBeenCalledWith("d");
+  await userEvent.click(page.getByRole("tab", { name: "Status Preview" }), { button: "right" });
   await userEvent.click(page.getByRole("menuitem", { name: "Archive" }));
   expect(handlers.onArchive).toHaveBeenCalledWith("d");
   page
@@ -157,17 +171,29 @@ it("opens the tab menu with the right button and with Shift+F10", async () => {
   expect(handlers.onRename).toHaveBeenCalledWith("c");
 });
 
-it("lists the tabs that do not fit, inherits their alert, and restores hidden ones", async () => {
+it("offers only Unsettle on a settled tab's menu", async () => {
+  await wide();
+  const { props, handlers } = setup({
+    tabs: [...TABS, { id: "s", title: "Encerrada", settled: true }],
+    activeId: "s",
+  });
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await userEvent.click(page.getByRole("tab", { name: "Encerrada" }), { button: "right" });
+  await expect.element(page.getByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
+  await userEvent.click(page.getByRole("menuitem", { name: "Unsettle" }));
+  expect(handlers.onUnsettle).toHaveBeenCalledWith("s");
+});
+
+it("lists the tabs that do not fit and inherits their alert, with no hidden-tabs section", async () => {
   await wide();
   const tabs: GroupTabItem[] = Array.from({ length: 9 }, (_, index) => ({
     id: `t${index}`,
     title: `Sessão número ${index}`,
     attention: index === 8,
   }));
-  const { props, handlers } = setup({
+  const { props } = setup({
     tabs,
     activeId: "t0",
-    hiddenTabs: [{ id: "h1", title: "Oculta um" }],
   });
   const container = document.createElement("div");
   container.style.width = "560px";
@@ -181,9 +207,8 @@ it("lists the tabs that do not fit, inherits their alert, and restores hidden on
     .element(page.getByRole("button", { name: "Scroll tabs left" }))
     .not.toBeInTheDocument();
   await userEvent.click(more);
-  await expect.element(page.getByText("Hidden in this strip (1)")).toBeVisible();
-  await userEvent.click(page.getByRole("menuitem", { name: "Oculta um" }));
-  expect(handlers.onUnhide).toHaveBeenCalledWith("h1");
+  await expect.element(page.getByRole("menuitem", { name: /Sessão número 8/ })).toBeVisible();
+  await expect.element(page.getByText(/Hidden in this strip/)).not.toBeInTheDocument();
 });
 
 it("becomes a selector under 640px that flags another session needing an answer", async () => {

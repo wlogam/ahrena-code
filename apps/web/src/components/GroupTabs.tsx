@@ -20,15 +20,7 @@ import {
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/button";
-import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-} from "./ui/menu";
+import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
 
 export interface GroupTabItem {
   readonly id: string;
@@ -36,23 +28,21 @@ export interface GroupTabItem {
   readonly running?: boolean;
   readonly attention?: boolean;
   readonly archived?: boolean;
+  readonly settled?: boolean;
+  /** A Settle is in flight: the tab stays dimmed and cannot be settled twice. */
+  readonly settling?: boolean;
   readonly draft?: boolean;
   readonly loading?: boolean;
-}
-
-export interface HiddenGroupTab {
-  readonly id: string;
-  readonly title: string;
 }
 
 export interface GroupTabsProps {
   readonly label: string;
   readonly tabs: readonly GroupTabItem[];
   readonly activeId: string;
-  readonly hiddenTabs: readonly HiddenGroupTab[];
   readonly onSelect: (id: string) => void;
-  readonly onHide: (id: string) => void;
-  readonly onUnhide: (id: string) => void;
+  readonly onSettle: (id: string) => void;
+  readonly onUnsettle: (id: string) => void;
+  readonly onDiscard: (id: string) => void;
   readonly onArchive: (id: string) => void;
   readonly onRename: (id: string) => void;
   readonly onMove: (id: string) => void;
@@ -173,12 +163,13 @@ function GroupTab(props: {
   tab: GroupTabItem;
   selected: boolean;
   onSelect: (id: string) => void;
-  onHide: (id: string) => void;
+  onClose: (id: string) => void;
   onOpenMenu: (target: TabMenuTarget) => void;
 }) {
   const gt = useGT();
   const { tab, selected } = props;
-  const canHide = !tab.archived;
+  const dimmed = tab.archived || tab.settled || tab.settling;
+  const canClose = !dimmed;
   if (tab.loading && !selected) {
     return <span aria-hidden data-loading-tab className="h-5 w-20 shrink-0 rounded-md bg-muted" />;
   }
@@ -187,9 +178,9 @@ function GroupTab(props: {
     if (FOCUS_KEYS.has(event.key)) {
       event.preventDefault();
       focusSiblingTab(event);
-    } else if (canHide && (event.key === "Delete" || event.key === "Backspace")) {
+    } else if (canClose && (event.key === "Delete" || event.key === "Backspace")) {
       event.preventDefault();
-      props.onHide(tab.id);
+      props.onClose(tab.id);
     } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
       event.preventDefault();
       openMenu(event.currentTarget);
@@ -214,10 +205,10 @@ function GroupTab(props: {
         tabIndex={selected ? 0 : -1}
         className={cn(
           "flex min-w-0 items-center gap-1.5 py-1.5 pl-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          !canHide && "pr-2",
+          !canClose && "pr-2",
           selected ? "font-medium text-foreground" : "text-muted-foreground",
-          (tab.archived || tab.draft) && "italic",
-          tab.archived && "opacity-60",
+          (dimmed || tab.draft) && "italic",
+          dimmed && "opacity-60",
         )}
         onClick={() => props.onSelect(tab.id)}
         onKeyDown={onKeyDown}
@@ -226,13 +217,17 @@ function GroupTab(props: {
         <span className="max-w-[14ch] truncate lg:max-w-44">{tab.title}</span>
         <StatusMarks tab={tab} part="after" />
       </button>
-      {canHide ? (
+      {canClose ? (
         <Button
           variant="ghost"
           size="icon-xs"
           tabIndex={-1}
-          aria-label={gt`Hide tab: ${{ title: tab.title }}`}
-          onClick={() => props.onHide(tab.id)}
+          aria-label={
+            tab.draft
+              ? gt`Discard draft: ${{ title: tab.title }}`
+              : gt`Settle chat: ${{ title: tab.title }}`
+          }
+          onClick={() => props.onClose(tab.id)}
         >
           <XIcon />
         </Button>
@@ -241,14 +236,9 @@ function GroupTab(props: {
   );
 }
 
-function MoreTabsMenu(props: {
-  cutTabs: readonly GroupTabItem[];
-  hiddenTabs: readonly HiddenGroupTab[];
-  onSelect: (id: string) => void;
-  onUnhide: (id: string) => void;
-}) {
+function MoreTabsMenu(props: { cutTabs: readonly GroupTabItem[]; onSelect: (id: string) => void }) {
   const gt = useGT();
-  const { cutTabs, hiddenTabs } = props;
+  const { cutTabs } = props;
   const inheritsAttention = cutTabs.some((tab) => tab.attention);
   const count = cutTabs.length;
   return (
@@ -261,7 +251,6 @@ function MoreTabsMenu(props: {
             aria-label={gt`${plural(
               { count },
               {
-                "=0": "Hidden tabs",
                 one: part`${{ count }} more session`,
                 other: part`${{ count }} more sessions`,
               },
@@ -269,7 +258,7 @@ function MoreTabsMenu(props: {
           />
         }
       >
-        {count > 0 ? <span>+{count}</span> : null}
+        <span>+{count}</span>
         {inheritsAttention ? (
           <StatusMarks tab={{ id: "", title: "", attention: true }} part="before" />
         ) : null}
@@ -283,17 +272,6 @@ function MoreTabsMenu(props: {
             <StatusMarks tab={tab} part="after" />
           </MenuItem>
         ))}
-        {cutTabs.length > 0 && hiddenTabs.length > 0 ? <MenuSeparator /> : null}
-        {hiddenTabs.length > 0 ? (
-          <MenuGroup>
-            <MenuGroupLabel>{gt`Hidden in this strip (${{ count: hiddenTabs.length }})`}</MenuGroupLabel>
-            {hiddenTabs.map((tab) => (
-              <MenuItem key={tab.id} onClick={() => props.onUnhide(tab.id)}>
-                {tab.title}
-              </MenuItem>
-            ))}
-          </MenuGroup>
-        ) : null}
       </MenuPopup>
     </Menu>
   );
@@ -349,6 +327,8 @@ function TabActionsMenu(props: {
   target: TabMenuTarget | null;
   tab: GroupTabItem | undefined;
   onClose: () => void;
+  onSettle: (id: string) => void;
+  onUnsettle: (id: string) => void;
   onArchive: (id: string) => void;
   onRename: (id: string) => void;
   onMove: (id: string) => void;
@@ -361,15 +341,29 @@ function TabActionsMenu(props: {
   return (
     <Menu open={target !== null} onOpenChange={(open) => (open ? undefined : props.onClose())}>
       <MenuPopup anchor={target?.anchor} align="start">
-        <MenuItem disabled={!tab || tab.archived || tab.draft} onClick={run(props.onArchive)}>
-          {gt`Archive`}
-        </MenuItem>
-        <MenuItem disabled={!tab || tab.draft} onClick={run(props.onRename)}>
-          {gt`Rename`}
-        </MenuItem>
-        <MenuItem disabled={!tab || tab.draft} onClick={run(props.onMove)}>
-          {gt`Move to another group`}
-        </MenuItem>
+        {tab?.settled ? (
+          <MenuItem onClick={run(props.onUnsettle)}>{gt({
+            context: "group tab menu: undo ending a session",
+          })`Unsettle`}</MenuItem>
+        ) : (
+          <>
+            <MenuItem
+              disabled={!tab || tab.archived || tab.draft || tab.settling}
+              onClick={run(props.onSettle)}
+            >
+              {gt({ context: "group tab menu: end a session" })`Settle`}
+            </MenuItem>
+            <MenuItem disabled={!tab || tab.archived || tab.draft} onClick={run(props.onArchive)}>
+              {gt`Archive`}
+            </MenuItem>
+            <MenuItem disabled={!tab || tab.draft} onClick={run(props.onRename)}>
+              {gt`Rename`}
+            </MenuItem>
+            <MenuItem disabled={!tab || tab.draft} onClick={run(props.onMove)}>
+              {gt`Move to another group`}
+            </MenuItem>
+          </>
+        )}
       </MenuPopup>
     </Menu>
   );
@@ -425,7 +419,7 @@ function GroupTabStrip(props: GroupTabsProps) {
               tab={tab}
               selected={tab.id === props.activeId}
               onSelect={props.onSelect}
-              onHide={props.onHide}
+              onClose={(id) => (tab.draft ? props.onDiscard(id) : props.onSettle(id))}
               onOpenMenu={setMenuTarget}
             />
           ))}
@@ -440,14 +434,7 @@ function GroupTabStrip(props: GroupTabsProps) {
             <ChevronRightIcon />
           </Button>
         ) : null}
-        {cutTabs.length > 0 || props.hiddenTabs.length > 0 ? (
-          <MoreTabsMenu
-            cutTabs={cutTabs}
-            hiddenTabs={props.hiddenTabs}
-            onSelect={props.onSelect}
-            onUnhide={props.onUnhide}
-          />
-        ) : null}
+        {cutTabs.length > 0 ? <MoreTabsMenu cutTabs={cutTabs} onSelect={props.onSelect} /> : null}
       </div>
       <Button
         variant="ghost"
@@ -461,6 +448,8 @@ function GroupTabStrip(props: GroupTabsProps) {
         target={menuTarget}
         tab={props.tabs.find((tab) => tab.id === menuTarget?.id)}
         onClose={() => setMenuTarget(null)}
+        onSettle={props.onSettle}
+        onUnsettle={props.onUnsettle}
         onArchive={props.onArchive}
         onRename={props.onRename}
         onMove={props.onMove}

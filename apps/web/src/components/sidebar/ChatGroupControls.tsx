@@ -4,6 +4,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { useGT } from "gt-react";
 import {
   AlarmClockIcon,
+  ArrowUpDownIcon,
   CheckIcon,
   ChevronDownIcon,
   CircleAlertIcon,
@@ -51,17 +52,60 @@ function useChatStatusLabels() {
     problem: gt`Issues`,
   };
 }
+export type ChatListSort = "group" | "recent";
+
+function ChatSortMenu(props: { value: ChatListSort; onChange: (value: ChatListSort) => void }) {
+  const gt = useGT();
+  const changed = props.value !== "group";
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button variant="ghost" size="icon-sm" aria-label={gt`Sort`} className="relative" />
+        }
+      >
+        <ArrowUpDownIcon aria-hidden />
+        {changed ? (
+          <span
+            data-sort-changed
+            aria-hidden
+            className="absolute top-1 right-1 size-1 rounded-full bg-primary"
+          />
+        ) : null}
+      </MenuTrigger>
+      <MenuPopup align="end" width="content">
+        <MenuRadioGroup
+          value={props.value}
+          onValueChange={(value) => {
+            if (value === "group" || value === "recent") props.onChange(value);
+          }}
+        >
+          <MenuRadioItem value="group" closeOnClick>
+            {gt`By group`}
+          </MenuRadioItem>
+          <MenuRadioItem value="recent" closeOnClick>
+            {gt`Most recent`}
+          </MenuRadioItem>
+        </MenuRadioGroup>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
 export function ChatStatusTabs(props: {
   value: ChatStatusFilter;
   onChange: (value: ChatStatusFilter) => void;
   threads: readonly EnvironmentThreadShell[];
   settledCount: number;
   now: string;
+  /** Sorting is drawn only once the state layer passes `onSortChange`. */
+  sort?: ChatListSort;
+  onSortChange?: (value: ChatListSort) => void;
 }) {
   const gt = useGT();
   const labels = useChatStatusLabels();
   const keys = ["all", "attention", "working"] as const;
-  const moreKeys = ["snoozed", "settled", "idle", "problem"] as const;
+  const moreKeys = ["snoozed", "idle", "problem"] as const;
   const moreSelected = moreKeys.some((key) => key === props.value);
   const loadedSettled = props.threads.filter(
     (thread) => thread.settledOverride === "settled",
@@ -150,6 +194,9 @@ export function ChatStatusTabs(props: {
             </MenuRadioGroup>
           </MenuPopup>
         </Menu>
+        {props.onSortChange ? (
+          <ChatSortMenu value={props.sort ?? "group"} onChange={props.onSortChange} />
+        ) : null}
       </div>
       {moreSelected ? (
         <div className="pt-1 text-xs text-muted-foreground" role="status">

@@ -64,8 +64,8 @@ async function mountAt(threadId: string) {
   return { router, app: await render(<AppRoot router={router} />, { router: false }) };
 }
 
-// Red until the contract layer wires the strip to the route and the sidebar names; remove `.fails` there.
-it.fails("shows the group's strip, switches, hides and jumps by shortcut", async () => {
+// Red until the contract layer wires the strip, Settle and the Settled sessions page; remove `.fails` there.
+it.fails("shows the group's strip, switches, settles from the tab and finds it in Settled sessions", async () => {
   using _env = installFakeEnvironment([...retro, obsidian], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
@@ -79,18 +79,17 @@ it.fails("shows the group's strip, switches, hides and jumps by shortcut", async
     .toHaveAttribute("aria-selected", "true");
   await userEvent.click(strip.getByRole("tab", { name: "Cronograma web" }));
   await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-2`));
-  await expect
-    .element(strip.getByRole("tab", { name: "Cronograma web" }))
-    .toHaveAttribute("aria-selected", "true");
-  await expect.element(strip.getByRole("tab")).toHaveLength(4);
   await userEvent.keyboard("{Meta>}3{/Meta}");
   await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-3`));
-  await userEvent.click(strip.getByRole("button", { name: "Hide tab: Kick-off notas" }));
+  await userEvent.click(strip.getByRole("button", { name: "Settle chat: Kick-off notas" }));
   await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-2`));
   await expect.element(strip.getByRole("tab")).toHaveLength(3);
-  await userEvent.click(strip.getByRole("button", { name: "Hide tab: Status Preview" }));
-  await userEvent.click(strip.getByRole("button", { name: "Hide tab: Spec do catálogo" }));
-  await expect.element(strip).not.toBeInTheDocument();
+  await expect.element(strip.getByRole("tab", { name: "Kick-off notas" })).not.toBeInTheDocument();
+  await userEvent.click(page.getByRole("button", { name: "Settled sessions" }));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe("/settled"));
+  await expect.element(page.getByRole("button", { name: /Kick-off notas/ })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Unsettle: Kick-off notas" }));
+  await expect.element(page.getByText("No settled sessions")).toBeVisible();
 });
 
 it.fails("opens the group's latest session from its name in the sidebar", async () => {

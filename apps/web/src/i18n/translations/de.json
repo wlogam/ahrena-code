@@ -7445,19 +7445,18 @@
   "a9c009ddc444e832": "Verwerfen",
   "969c6dfdfacd5f51": "Erfordert Aufmerksamkeit",
   "8e87a705b94895b2": "Läuft",
-  "7e75d766a3f2e58f": ["Hide tab: ", ["title"]],
-  "7a44f4cd7ddd95ec": [
+  "2f9f7ad215e38cfe": ["Discard draft: ", ["title"]],
+  "dec9d2595db83eaf": ["Settle chat: ", ["title"]],
+  "86ef51d306bffae7": [
     [
       "count",
       "plural",
       {
-        "=0": "Hidden tabs",
         "one": [["count"], " more session"],
         "other": [["count"], " more sessions"]
       }
     ]
   ],
-  "8f27f2e09d5f29f2": ["Hidden in this strip (", ["count"], ")"],
   "d1fd8d94bcd1e5e3": [
     [
       "count",
@@ -7468,6 +7467,8 @@
       }
     ]
   ],
+  "c0fdec02e3c4dd8b": "Unsettle",
+  "3bab8cca7f5d8f73": "Settle",
   "3da73251e71a30f9": "Archivieren",
   "c8f1a564df775b96": "Umbenennen",
   "be0fe248b7107c31": "Move to another group",
@@ -7967,6 +7968,20 @@
   "0f653542ff9c0cae": [["action"], " für ", ["serverLabel"]],
   "f8725d62bc72896d": "Wechsle den Kanal unter Info → Update-Kanal",
   "048a22fa4de22f96": "Aktualisiere die Desktop-App auf diesem Rechner, um diesen Server zu aktualisieren.",
+  "e3a2cab7d6be085f": "By group",
+  "063078e9c84e928c": "Recently settled",
+  "6e877b0f8c1cf78e": "Ohne Gruppe",
+  "56c6c7bb6961d700": ["Unsettle: ", ["title"]],
+  "6bec0493b849c725": "Unsettle",
+  "d116b36456bad76f": "Could not unsettle",
+  "828d9e4b07e1083a": "Loading settled sessions",
+  "e76343884cd299e4": "Settled sessions",
+  "b4641f392c91aaba": "Could not load settled sessions",
+  "54aa046892677e0e": "Erneut versuchen",
+  "44bf01d0bc84e5bc": "No settled sessions",
+  "5a7ed929b00b2654": "When you settle a session, it shows up here and can come back.",
+  "77fed4d786b67de1": "Could not load more",
+  "d39f4427827563b3": "Mehr laden",
   "8df5e79b235d946a": ["Wird neu erzeugt… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Titel neu erzeugen (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Loslösen (", ["count"], ")"],
@@ -8023,7 +8038,6 @@
   "fda0450ccea561e4": "Dadurch wird der Gesprächsverlauf dieser Threads dauerhaft gelöscht.",
   "2f1902bea5d4da3c": "Threads konnten nicht gelöscht werden",
   "acddde18cffaf642": "In Gruppe verschieben",
-  "6e877b0f8c1cf78e": "Ohne Gruppe",
   "d8110806b37e275e": "Thread konnte nicht erstellt werden",
   "d83ad0e030e11756": "Projekt erstellt",
   "34a59f5a86403a52": "Thread konnte nicht in ein Projekt umgewandelt werden",
@@ -9666,7 +9680,6 @@
   ],
   "bb5a5ea74c0d66a4": "Fast und Ultrafast sind mit dieser ChatGPT-Verbindung nicht verfügbar. Verwende ein vorhandenes Codex-CLI-Login für die Geschwindigkeitsoptionen, die dein Konto unterstützt.",
   "5c0eb4217bb673bd": "ChatGPT-Abo wird verwendet",
-  "c83302e59dd9c71f": "Abschließen",
   "5ccdfad88d67abce": "Thread-Pfad",
   "e250dd3ecc9f364a": ["Übergeordneten Thread öffnen: ", ["title"]],
   "8db02b98d4297404": ["Thread-Aktionen für ", ["title"]],
@@ -11008,7 +11021,6 @@
   "99203222db28dd1c": "Diese Kopie ist schreibgeschützt.",
   "be370e07948a1bd6": ["Auf ", ["machine"], " öffnen"],
   "8b89c0dbe806dc05": ["Verschieben nach ", ["machine"], " fehlgeschlagen"],
-  "54aa046892677e0e": "Erneut versuchen",
   "ad21c43bec138cbf": ["Der Thread konnte nicht nach ", ["machine"], " verschoben werden"],
   "eb1ec0903b8ed338": "Dieser Rechner hat keine verknüpften Rechner.",
   "36b67972144524cb": "Verknüpfe einen in den Einstellungen",
@@ -15873,7 +15885,6 @@
   "d732f806391636c1": "Importieren",
   "fb985d2dcf1206af": "Wird gelöscht",
   "c6ab5df45811c818": "Löschen",
-  "d39f4427827563b3": "Mehr laden",
   "cf976c825778a4fd": "Anbieter auflisten",
   "4e039697e2ab9f67": "Projekt für ACP-Anbieter",
   "6d408ae8f8b413c5": "Deaktiviert",
@@ -21763,6 +21774,8 @@
   "0308bab3285da649": "Zurückgestellt",
   "8e4718c779c60cce": "Abgeschlossen",
   "77c0f975e83753fb": "Probleme",
+  "cff39bc1fb609322": "Sort",
+  "b53fe751b5b26f97": "Most recent",
   "256148f1a73c1d67": "Chatstatus",
   "7b79d961477d4e6b": "Aufmerksamkeit",
   "e62bd54fd0c2647c": "Weitere Statusfilter",
@@ -21943,6 +21956,7 @@
   "cd23bfc604d8ef62": "Chat wieder öffnen",
   "ac6c0977de8b4c37": "Wieder öffnen",
   "6a80d673b6819ae7": "Reaktivieren",
+  "c83302e59dd9c71f": "Abschließen",
   "a8f30f631e2b010e": "Wartet auf die Synchronisierung mit seiner Umgebung",
   "374dac09151d4578": "Ausstehend",
   "aca5896600bf173e": "Du hast gerade einen anderen Branch ausgecheckt.",

@@ -1,5 +1,7 @@
 import "../../index.css";
 import { DndContext } from "@dnd-kit/core";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { ComponentProps } from "react";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -7,7 +9,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import { attachSidebarTree } from "~/lib/sidebarTree";
 import { render } from "../../../test/render";
-import { ChatGroupHeader } from "./ChatGroupControls";
+import { ChatGroupHeader, ChatStatusTabs } from "./ChatGroupControls";
 
 const GROUP = { id: "retro", name: "Retro", collapsed: true, threadKeys: [] };
 
@@ -66,4 +68,46 @@ it("opens the latest session with Enter and folds with the arrow keys", async ()
   expect(onOpenLatest).not.toHaveBeenCalled();
   await userEvent.keyboard("{Enter}");
   expect(onOpenLatest).toHaveBeenCalledOnce();
+});
+
+const THREADS: readonly EnvironmentThreadShell[] = [];
+
+function mountTabs(overrides: Partial<ComponentProps<typeof ChatStatusTabs>> = {}) {
+  const onSortChange = vi.fn();
+  return {
+    onSortChange,
+    element: (
+      <ChatStatusTabs
+        value="all"
+        onChange={() => {}}
+        threads={THREADS}
+        settledCount={0}
+        now="2026-01-01T00:00:00.000Z"
+        sort="group"
+        onSortChange={onSortChange}
+        {...overrides}
+      />
+    ),
+  };
+}
+
+it("keeps Settled out of the More menu", async () => {
+  const { element } = mountTabs();
+  await using _screen = await render(element, { router: false });
+  await userEvent.click(page.getByRole("button", { name: "More status filters" }));
+  await expect.element(page.getByRole("menuitemradio", { name: /Snoozed/ })).toBeVisible();
+  expect(page.getByRole("menuitemradio", { name: /Settled/ }).elements()).toHaveLength(0);
+});
+
+it("sorts from an icon button next to More, and marks a non-default order", async () => {
+  const { element, onSortChange } = mountTabs();
+  await using screen = await render(element, { router: false });
+  const sort = page.getByRole("button", { name: "Sort" });
+  expect(screen.container.querySelector("[data-sort-changed]")).toBeNull();
+  await userEvent.click(sort);
+  await expect.element(page.getByRole("menuitemradio", { name: "By group" })).toBeChecked();
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Most recent" }));
+  expect(onSortChange).toHaveBeenCalledWith("recent");
+  await screen.rerender(mountTabs({ sort: "recent" }).element);
+  expect(screen.container.querySelector("[data-sort-changed]")).not.toBeNull();
 });

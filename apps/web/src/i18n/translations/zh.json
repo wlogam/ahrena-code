@@ -6749,19 +6749,18 @@
   "a9c009ddc444e832": "忽略",
   "969c6dfdfacd5f51": "需要处理",
   "8e87a705b94895b2": "运行中",
-  "7e75d766a3f2e58f": ["Hide tab: ", ["title"]],
-  "7a44f4cd7ddd95ec": [
+  "2f9f7ad215e38cfe": ["Discard draft: ", ["title"]],
+  "dec9d2595db83eaf": ["Settle chat: ", ["title"]],
+  "86ef51d306bffae7": [
     [
       "count",
       "plural",
       {
-        "=0": "Hidden tabs",
         "one": [["count"], " more session"],
         "other": [["count"], " more sessions"]
       }
     ]
   ],
-  "8f27f2e09d5f29f2": ["Hidden in this strip (", ["count"], ")"],
   "d1fd8d94bcd1e5e3": [
     [
       "count",
@@ -6772,6 +6771,8 @@
       }
     ]
   ],
+  "c0fdec02e3c4dd8b": "Unsettle",
+  "3bab8cca7f5d8f73": "Settle",
   "3da73251e71a30f9": "归档",
   "c8f1a564df775b96": "重命名",
   "be0fe248b7107c31": "Move to another group",
@@ -7252,6 +7253,20 @@
   "0f653542ff9c0cae": ["为 ", ["serverLabel"], " ", ["action"]],
   "f8725d62bc72896d": "在“关于 → 更新通道”中切换通道",
   "048a22fa4de22f96": "请在那台机器上更新桌面应用以更新此服务器。",
+  "e3a2cab7d6be085f": "By group",
+  "063078e9c84e928c": "Recently settled",
+  "6e877b0f8c1cf78e": "未分组",
+  "56c6c7bb6961d700": ["Unsettle: ", ["title"]],
+  "6bec0493b849c725": "Unsettle",
+  "d116b36456bad76f": "Could not unsettle",
+  "828d9e4b07e1083a": "Loading settled sessions",
+  "e76343884cd299e4": "Settled sessions",
+  "b4641f392c91aaba": "Could not load settled sessions",
+  "54aa046892677e0e": "重试",
+  "44bf01d0bc84e5bc": "No settled sessions",
+  "5a7ed929b00b2654": "When you settle a session, it shows up here and can come back.",
+  "77fed4d786b67de1": "Could not load more",
+  "d39f4427827563b3": "加载更多",
   "8df5e79b235d946a": ["正在重新生成…（", ["count"], "）"],
   "d5c00487eb087c4c": ["重新生成标题（", ["count"], "）"],
   "b94750dcbef2bb4d": ["取消置顶（", ["count"], "）"],
@@ -7306,7 +7321,6 @@
   "fda0450ccea561e4": "这将永久清除这些会话的对话历史。",
   "2f1902bea5d4da3c": "删除会话失败",
   "acddde18cffaf642": "移至分组",
-  "6e877b0f8c1cf78e": "未分组",
   "d8110806b37e275e": "无法创建会话",
   "d83ad0e030e11756": "项目已创建",
   "34a59f5a86403a52": "无法将会话转换为项目",
@@ -8785,7 +8799,6 @@
   ],
   "bb5a5ea74c0d66a4": "这个 ChatGPT 连接不支持快速和极速模式。如需使用账户支持的速度选项，请改用现有的 Codex CLI 登录。",
   "5c0eb4217bb673bd": "正在使用 ChatGPT 套餐",
-  "c83302e59dd9c71f": "完成",
   "5ccdfad88d67abce": "会话路径导航",
   "e250dd3ecc9f364a": ["打开父会话：", ["title"]],
   "8db02b98d4297404": [["title"], " 的会话操作"],
@@ -10025,7 +10038,6 @@
   "99203222db28dd1c": "此副本为只读。",
   "be370e07948a1bd6": ["在 ", ["machine"], " 上打开"],
   "8b89c0dbe806dc05": ["无法移至 ", ["machine"]],
-  "54aa046892677e0e": "重试",
   "ad21c43bec138cbf": ["无法将会话移至 ", ["machine"]],
   "eb1ec0903b8ed338": "这台机器没有已关联的机器。",
   "36b67972144524cb": "在设置中关联一台",
@@ -14647,7 +14659,6 @@
   "d732f806391636c1": "导入",
   "fb985d2dcf1206af": "正在删除",
   "c6ab5df45811c818": "删除",
-  "d39f4427827563b3": "加载更多",
   "cf976c825778a4fd": "列出提供方",
   "4e039697e2ab9f67": "ACP 提供方所属项目",
   "6d408ae8f8b413c5": "已停用",
@@ -20271,6 +20282,8 @@
   "0308bab3285da649": "已延后",
   "8e4718c779c60cce": "已完成",
   "77c0f975e83753fb": "问题",
+  "cff39bc1fb609322": "Sort",
+  "b53fe751b5b26f97": "Most recent",
   "256148f1a73c1d67": "聊天状态",
   "7b79d961477d4e6b": "需处理",
   "e62bd54fd0c2647c": "更多状态筛选",
@@ -20438,6 +20451,7 @@
   "cd23bfc604d8ef62": "重新打开聊天",
   "ac6c0977de8b4c37": "重新打开",
   "6a80d673b6819ae7": "恢复",
+  "c83302e59dd9c71f": "完成",
   "a8f30f631e2b010e": "正在等待与其环境同步",
   "374dac09151d4578": "待同步",
   "aca5896600bf173e": "你当前检出的是另一个分支。",

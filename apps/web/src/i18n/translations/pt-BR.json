@@ -7376,19 +7376,18 @@
   "a9c009ddc444e832": "Dispensar",
   "969c6dfdfacd5f51": "Precisa de atenção",
   "8e87a705b94895b2": "Em execução",
-  "7e75d766a3f2e58f": ["Ocultar aba: ", ["title"]],
-  "7a44f4cd7ddd95ec": [
+  "2f9f7ad215e38cfe": ["Descartar rascunho: ", ["title"]],
+  "dec9d2595db83eaf": ["Encerrar chat: ", ["title"]],
+  "86ef51d306bffae7": [
     [
       "count",
       "plural",
       {
-        "=0": "Abas ocultas",
         "one": [["count"], " sessão a mais"],
         "other": [["count"], " sessões a mais"]
       }
     ]
   ],
-  "8f27f2e09d5f29f2": ["Ocultas nesta faixa (", ["count"], ")"],
   "d1fd8d94bcd1e5e3": [
     [
       "count",
@@ -7399,6 +7398,8 @@
       }
     ]
   ],
+  "c0fdec02e3c4dd8b": "Desfazer encerramento",
+  "3bab8cca7f5d8f73": "Encerrar",
   "3da73251e71a30f9": "Arquivar",
   "c8f1a564df775b96": "Renomear",
   "be0fe248b7107c31": "Mover para outro grupo",
@@ -7905,6 +7906,20 @@
   "0f653542ff9c0cae": [["action"], " para ", ["serverLabel"]],
   "f8725d62bc72896d": "Troque de canal em Sobre → Canal de atualização",
   "048a22fa4de22f96": "Atualize o app para desktop nessa máquina para atualizar este servidor.",
+  "e3a2cab7d6be085f": "Por grupo",
+  "063078e9c84e928c": "Encerradas há pouco",
+  "6e877b0f8c1cf78e": "Sem grupo",
+  "56c6c7bb6961d700": ["Desfazer encerramento: ", ["title"]],
+  "6bec0493b849c725": "Desfazer encerramento",
+  "d116b36456bad76f": "Não foi possível desfazer o encerramento",
+  "828d9e4b07e1083a": "Carregando sessões encerradas",
+  "e76343884cd299e4": "Sessões encerradas",
+  "b4641f392c91aaba": "Não foi possível carregar as sessões encerradas",
+  "54aa046892677e0e": "Tentar novamente",
+  "44bf01d0bc84e5bc": "Nenhuma sessão encerrada",
+  "5a7ed929b00b2654": "Quando você encerra uma sessão, ela aparece aqui e pode voltar.",
+  "77fed4d786b67de1": "Não foi possível carregar mais",
+  "d39f4427827563b3": "Carregar mais",
   "8df5e79b235d946a": ["Gerando novamente… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Gerar títulos novamente (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Desafixar (", ["count"], ")"],
@@ -7961,7 +7976,6 @@
   "fda0450ccea561e4": "Isso apaga permanentemente o histórico de conversa dessas threads.",
   "2f1902bea5d4da3c": "Falha ao excluir as threads",
   "acddde18cffaf642": "Mover para grupo",
-  "6e877b0f8c1cf78e": "Sem grupo",
   "d8110806b37e275e": "Não foi possível criar a thread",
   "d83ad0e030e11756": "Projeto criado",
   "34a59f5a86403a52": "Não foi possível transformar a thread em projeto",
@@ -9616,7 +9630,6 @@
   ],
   "bb5a5ea74c0d66a4": "Fast e Ultrafast não estão disponíveis com esta conexão do ChatGPT. Use um login existente do Codex CLI para as opções de velocidade que sua conta permite.",
   "5c0eb4217bb673bd": "Usando o plano do ChatGPT",
-  "c83302e59dd9c71f": "Concluir",
   "5ccdfad88d67abce": "Trilha da thread",
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
   "8db02b98d4297404": ["Ações da thread ", ["title"]],
@@ -10913,7 +10926,6 @@
   "99203222db28dd1c": "Esta cópia é somente leitura.",
   "be370e07948a1bd6": ["Abrir em ", ["machine"]],
   "8b89c0dbe806dc05": ["Não foi possível mover para ", ["machine"]],
-  "54aa046892677e0e": "Tentar novamente",
   "ad21c43bec138cbf": ["Não foi possível mover a thread para ", ["machine"]],
   "eb1ec0903b8ed338": "Esta máquina não tem máquinas vinculadas.",
   "36b67972144524cb": "Vincule uma em Configurações",
@@ -15846,7 +15858,6 @@
   "d732f806391636c1": "Importar",
   "fb985d2dcf1206af": "Excluindo",
   "c6ab5df45811c818": "Excluir",
-  "d39f4427827563b3": "Carregar mais",
   "cf976c825778a4fd": "Listar provedores",
   "4e039697e2ab9f67": "Projeto para os provedores ACP",
   "6d408ae8f8b413c5": "Desativado",
@@ -21705,6 +21716,8 @@
   "0308bab3285da649": "Adiadas",
   "8e4718c779c60cce": "Concluídas",
   "77c0f975e83753fb": "Problemas",
+  "cff39bc1fb609322": "Ordenar",
+  "b53fe751b5b26f97": "Mais recentes",
   "256148f1a73c1d67": "Status dos chats",
   "7b79d961477d4e6b": "Atenção",
   "e62bd54fd0c2647c": "Mais filtros de status",
@@ -21885,6 +21898,7 @@
   "cd23bfc604d8ef62": "Reabrir chat",
   "ac6c0977de8b4c37": "Reabrir",
   "6a80d673b6819ae7": "Retomar",
+  "c83302e59dd9c71f": "Concluir",
   "a8f30f631e2b010e": "Aguardando sincronização com o ambiente",
   "374dac09151d4578": "Pendente",
   "aca5896600bf173e": "Você está com outro branch em checkout no momento.",
