@@ -34,6 +34,14 @@ export function installSidebarTree(root: HTMLElement) {
       : null;
   };
 
+  // A header whose own click opens something names its fold button, which the arrows click instead.
+  const toggleRow = (row: HTMLElement) => {
+    const toggle = root.querySelector<HTMLElement>(
+      `[data-sidebar-toggle-for="${CSS.escape(row.dataset.sidebarRow ?? "")}"]`,
+    );
+    (toggle ?? row).click();
+  };
+
   const focusRow = (row: HTMLElement) => {
     // Revealing before focusing also materializes content-visibility:auto descendants.
     row.scrollIntoView({ block: "nearest" });
@@ -123,14 +131,14 @@ export function installSidebarTree(root: HTMLElement) {
         target = rows.at(-1);
         break;
       case "ArrowRight":
-        if (row.getAttribute("aria-expanded") === "false") row.click();
+        if (row.getAttribute("aria-expanded") === "false") toggleRow(row);
         else
           target = rows.find(
             (candidate) => candidate.dataset.sidebarParent === row.dataset.sidebarRow,
           );
         break;
       case "ArrowLeft":
-        if (row.getAttribute("aria-expanded") === "true") row.click();
+        if (row.getAttribute("aria-expanded") === "true") toggleRow(row);
         else
           target = rows.find(
             (candidate) => candidate.dataset.sidebarRow === row.dataset.sidebarParent,

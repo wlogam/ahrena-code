@@ -233,6 +233,7 @@ export function ChatGroupHeader(props: {
   now: string;
   projects: readonly { ref: ScopedProjectRef; label: string }[];
   onNewThread: (project: ScopedProjectRef) => void;
+  onOpenLatest: () => void;
 }) {
   const gt = useGT();
   const labels = useChatStatusLabels();
@@ -247,6 +248,20 @@ export function ChatGroupHeader(props: {
     settings.sidebarPinnedGroupIds.includes(props.group.id),
   );
   const name = pinned ? gt`Pinned chats` : props.group.id ? props.group.name : gt`Ungrouped`;
+  const setCollapsed = (collapsed: boolean) => {
+    void persistClientSettingsUpdate((current) => ({
+      ...current,
+      ...(pinned
+        ? { sidebarPinnedCollapsed: collapsed }
+        : props.group.id
+          ? {
+              sidebarChatGroups: current.sidebarChatGroups.map((group) =>
+                group.id === props.group.id ? { ...group, collapsed } : group,
+              ),
+            }
+          : { sidebarUngroupedCollapsed: collapsed }),
+    }));
+  };
   return (
     <li
       ref={setNodeRef}
@@ -255,32 +270,26 @@ export function ChatGroupHeader(props: {
         isOver && "bg-primary/10 ring-1 ring-primary",
       )}
     >
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabIndex={-1}
+        data-sidebar-toggle-for={`chat-group:${props.group.id}`}
+        aria-label={props.expanded ? gt`Collapse group` : gt`Expand group`}
+        onClick={() => setCollapsed(props.expanded)}
+      >
+        <ChevronDownIcon aria-hidden className={cn(!props.expanded && "-rotate-90")} />
+      </Button>
       <button
         type="button"
         data-sidebar-row={`chat-group:${props.group.id}`}
         aria-expanded={props.expanded}
-        className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         onClick={() => {
-          void persistClientSettingsUpdate((current) => ({
-            ...current,
-            ...(pinned
-              ? { sidebarPinnedCollapsed: !current.sidebarPinnedCollapsed }
-              : props.group.id
-                ? {
-                    sidebarChatGroups: current.sidebarChatGroups.map((group) =>
-                      group.id === props.group.id
-                        ? { ...group, collapsed: !group.collapsed }
-                        : group,
-                    ),
-                  }
-                : { sidebarUngroupedCollapsed: !current.sidebarUngroupedCollapsed }),
-          }));
+          props.onOpenLatest();
+          if (!props.expanded) setCollapsed(false);
         }}
       >
-        <ChevronDownIcon
-          aria-hidden
-          className={cn("size-3 shrink-0", !props.expanded && "-rotate-90")}
-        />
         {pinned || groupPinned ? <PinIcon aria-hidden className="size-3 shrink-0" /> : null}
         <span className="truncate">{name}</span>
         <span className="text-muted-foreground">{props.members.length}</span>

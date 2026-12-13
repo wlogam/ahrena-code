@@ -1189,7 +1189,11 @@ describe("Ahrena chat groups", () => {
     expect(screen.container.querySelector('[aria-label^="Coordinating agent:"]')).not.toBeNull();
     expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(2);
     const groupHeader = screen.getByRole("button", { name: /Platform/ }).first();
-    await groupHeader.click();
+    await page
+      .elementLocator(
+        screen.container.querySelector('[data-sidebar-toggle-for="chat-group:platform"]')!,
+      )
+      .click();
     await expect.element(groupHeader).toHaveAttribute("aria-expanded", "false");
     await expect.element(screen.getByText(waiting.title, { exact: true })).not.toBeInTheDocument();
     await screen.getByRole("tab", { name: /^All/ }).click();
@@ -1201,7 +1205,9 @@ describe("Ahrena chat groups", () => {
     await expect.element(screen.getByText(idle.title, { exact: true })).toBeVisible();
     await expect.element(screen.getByText("Athena", { exact: true })).toBeVisible();
     const ungroupedHeader = screen.getByRole("button", { name: /Ungrouped/ }).first();
-    await ungroupedHeader.click();
+    await page
+      .elementLocator(screen.container.querySelector('[data-sidebar-toggle-for="chat-group:"]')!)
+      .click();
     await expect.element(ungroupedHeader).toHaveAttribute("aria-expanded", "false");
     await expect
       .element(screen.getByText(ungrouped.title, { exact: true }))

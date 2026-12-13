@@ -8123,6 +8123,38 @@
   "99020a2649fd8ba8": "Daj nam gwiazdkę na GitHubie, żebyśmy wiedzieli!",
   "0bd1b8f50cb4b363": "Daj gwiazdkę na GitHubie",
   "a9c009ddc444e832": "Zamknij",
+  "969c6dfdfacd5f51": "Wymaga uwagi",
+  "8e87a705b94895b2": "W toku",
+  "7e75d766a3f2e58f": ["Hide tab: ", ["title"]],
+  "7a44f4cd7ddd95ec": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Hidden tabs",
+        "one": [["count"], " more session"],
+        "other": [["count"], " more sessions"]
+      }
+    ]
+  ],
+  "8f27f2e09d5f29f2": ["Hidden in this strip (", ["count"], ")"],
+  "d1fd8d94bcd1e5e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["group"], " · ", ["count"], " session"],
+        "other": [["group"], " · ", ["count"], " sessions"]
+      }
+    ]
+  ],
+  "3da73251e71a30f9": "Archiwizuj",
+  "c8f1a564df775b96": "Zmień nazwę",
+  "be0fe248b7107c31": "Move to another group",
+  "0a4d897ac2f3206b": "Przewiń karty w lewo",
+  "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "325de97987514769": "Przewiń karty w prawo",
+  "64771e4da8a15f3c": "Nowy czat w grupie",
   "6df5a5badc04a75a": "Ten komputer jest wyłączony",
   "ae659281075cedc6": "Brak podłączonego komputera",
   "3ad17519c118edf8": "Włącz go ponownie lub podłącz inny komputer.",
@@ -8531,7 +8563,6 @@
   "7ce4f5a680529296": [["title"], ", ", ["state"]],
   "21eea487049664c8": "Otwórz w widoku głównym",
   "5ecf4ad2b003c0c6": "Pozostaw otwartą",
-  "c8f1a564df775b96": "Zmień nazwę",
   "59ae8adc37d6edc8": "Duplikat",
   "0d1065ad89bd06ba": "Zamknij wybrane karty",
   "7e29158b49610cfd": "Zamknij pozostałe",
@@ -8541,8 +8572,6 @@
   "d9175a848697d7aa": "Panel obszaru roboczego",
   "e11629372e332e53": "Dodaj powierzchnię panelu",
   "eb2279b8e7b7659f": "Przewiń karty panelu",
-  "0a4d897ac2f3206b": "Przewiń karty w lewo",
-  "325de97987514769": "Przewiń karty w prawo",
   "a8efad3dd1cdad73": "Host urządzenia",
   "f8eb9982a2ef2897": "Otwórz powierzchnię",
   "15c3625e1fb38d6f": "Przewiń karty w lewo",
@@ -9349,8 +9378,6 @@
   "c96678bc79062621": "Close workspace tab (keeps chats and browser sessions)",
   "259e9ef66717a63a": "New workspace tab",
   "96dd1ce2f867a8aa": "Workspace tab actions",
-  "969c6dfdfacd5f51": "Wymaga uwagi",
-  "8e87a705b94895b2": "W toku",
   "0f5b427987aa98b9": "Draft",
   "da9ea5b042584463": "New chat",
   "7f293b2001d3c37d": "Browser",
@@ -10510,6 +10537,7 @@
   ],
   "bb5a5ea74c0d66a4": "Opcje Fast i Ultrafast są niedostępne przy tym połączeniu ChatGPT. Użyj istniejącego loginu Codex CLI, aby korzystać z opcji prędkości obsługiwanych przez Twoje konto.",
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",
+  "c83302e59dd9c71f": "Zakończ",
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
   "e250dd3ecc9f364a": ["Otwórz nadrzędny wątek: ", ["title"]],
   "8db02b98d4297404": ["Działania wątku dla ", ["title"]],
@@ -19599,7 +19627,6 @@
   "93e0eb836924340b": "Wybierz plik ikony projektu",
   "107ff5d9c23c6c12": "Przypnij",
   "d2c450be66287f70": "Przypięte projekty są pierwsze w selektorach projektów.",
-  "3da73251e71a30f9": "Archiwizuj",
   "cae1a7e34f4bb4f7": "Ukryte w selektorach projektów. Wątki i pliki są zachowane.",
   "ae211d5b43d0bd29": "Ukrywa projekt w selektorach projektów. Wątki i pliki są zachowane.",
   "40149cfc72f02040": "Nie udało się zarchiwizować projektu",
@@ -23192,7 +23219,8 @@
   "1d712cbfb1c36bc6": "Nazwa grupy",
   "54182e3ac0810b4a": "Grupy",
   "420555db7725881f": "Przypięte czaty",
-  "64771e4da8a15f3c": "Nowy czat w grupie",
+  "51132ea7f7d6b719": "Collapse group",
+  "2be364bec60ff861": "Expand group",
   "0221865211b9d262": "Opcje grupy",
   "41a56c46e2dd681d": "Odepnij grupę",
   "4da8560a17b4d404": "Przypnij grupę",
@@ -23296,6 +23324,8 @@
   "47b0ec14afc8d78e": ", niepowodzenie",
   "d65c42826207b5ea": ", gotowe",
   "ed6d7d499e49f776": ", pracuje",
+  "8826f152c05f3d42": "Expand folder",
+  "06df9d62810879ab": "Collapse folder",
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
   "3cef7762c22f5fb1": "Ukryj do zmiany stanu dostawcy",
   "689aaab6a2ebc383": ["Nowy wątek (", ["shortcut"], ")"],
@@ -23370,7 +23400,6 @@
   "cd23bfc604d8ef62": "Otwórz czat ponownie",
   "ac6c0977de8b4c37": "Otwórz ponownie",
   "6a80d673b6819ae7": "Wznów",
-  "c83302e59dd9c71f": "Zakończ",
   "a8f30f631e2b010e": "Oczekiwanie na synchronizację ze swoim środowiskiem",
   "374dac09151d4578": "Oczekujące",
   "aca5896600bf173e": "Obecnie znajdujesz się na innej gałęzi.",

@@ -7421,6 +7421,38 @@
   "99020a2649fd8ba8": "Donnez-nous une étoile sur GitHub pour nous le faire savoir !",
   "0bd1b8f50cb4b363": "Mettre une étoile sur GitHub",
   "a9c009ddc444e832": "Ignorer",
+  "969c6dfdfacd5f51": "Requiert votre attention",
+  "8e87a705b94895b2": "En cours",
+  "7e75d766a3f2e58f": ["Hide tab: ", ["title"]],
+  "7a44f4cd7ddd95ec": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Hidden tabs",
+        "one": [["count"], " more session"],
+        "other": [["count"], " more sessions"]
+      }
+    ]
+  ],
+  "8f27f2e09d5f29f2": ["Hidden in this strip (", ["count"], ")"],
+  "d1fd8d94bcd1e5e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["group"], " · ", ["count"], " session"],
+        "other": [["group"], " · ", ["count"], " sessions"]
+      }
+    ]
+  ],
+  "3da73251e71a30f9": "Archiver",
+  "c8f1a564df775b96": "Renommer",
+  "be0fe248b7107c31": "Move to another group",
+  "0a4d897ac2f3206b": "Faire défiler les onglets vers la gauche",
+  "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "325de97987514769": "Faire défiler les onglets vers la droite",
+  "64771e4da8a15f3c": "Nouvelle conversation dans le groupe",
   "6df5a5badc04a75a": "Cet ordinateur est éteint",
   "ae659281075cedc6": "Aucun ordinateur connecté",
   "3ad17519c118edf8": "Rallumez-le ou connectez un autre ordinateur.",
@@ -7810,7 +7842,6 @@
   "7ce4f5a680529296": [["title"], ", ", ["state"]],
   "21eea487049664c8": "Ouvrir dans la vue principale",
   "5ecf4ad2b003c0c6": "Garder ouvert",
-  "c8f1a564df775b96": "Renommer",
   "59ae8adc37d6edc8": "Doublon",
   "0d1065ad89bd06ba": "Fermer les onglets sélectionnés",
   "7e29158b49610cfd": "Fermer les autres",
@@ -7820,8 +7851,6 @@
   "d9175a848697d7aa": "Panneau de l’espace de travail",
   "e11629372e332e53": "Ajouter une surface au panneau",
   "eb2279b8e7b7659f": "Faire défiler les onglets du panneau",
-  "0a4d897ac2f3206b": "Faire défiler les onglets vers la gauche",
-  "325de97987514769": "Faire défiler les onglets vers la droite",
   "a8efad3dd1cdad73": "Hôte de l’appareil",
   "f8eb9982a2ef2897": "Ouvrir une surface",
   "15c3625e1fb38d6f": "Faire défiler les onglets vers la gauche",
@@ -8501,8 +8530,6 @@
   "c96678bc79062621": "Close workspace tab (keeps chats and browser sessions)",
   "259e9ef66717a63a": "New workspace tab",
   "96dd1ce2f867a8aa": "Workspace tab actions",
-  "969c6dfdfacd5f51": "Requiert votre attention",
-  "8e87a705b94895b2": "En cours",
   "0f5b427987aa98b9": "Draft",
   "da9ea5b042584463": "New chat",
   "7f293b2001d3c37d": "Browser",
@@ -9611,6 +9638,7 @@
   ],
   "bb5a5ea74c0d66a4": "Fast et Ultrafast ne sont pas disponibles avec cette connexion ChatGPT. Utilisez une connexion Codex CLI existante pour les options de vitesse prises en charge par votre compte.",
   "5c0eb4217bb673bd": "Forfait ChatGPT utilisé",
+  "c83302e59dd9c71f": "Terminer",
   "5ccdfad88d67abce": "Fil d’Ariane du fil",
   "e250dd3ecc9f364a": ["Ouvrir le fil parent : ", ["title"]],
   "8db02b98d4297404": ["Actions du fil ", ["title"]],
@@ -18250,7 +18278,6 @@
   "93e0eb836924340b": "Choisir un fichier d’icône de projet",
   "107ff5d9c23c6c12": "Épingler",
   "d2c450be66287f70": "Les projets épinglés apparaissent en premier dans les sélecteurs de projet.",
-  "3da73251e71a30f9": "Archiver",
   "cae1a7e34f4bb4f7": "Masqué dans les sélecteurs de projet. Les fils et les fichiers sont conservés.",
   "ae211d5b43d0bd29": "Masque le projet dans les sélecteurs de projet. Les fils et les fichiers sont conservés.",
   "40149cfc72f02040": "Échec de l’archivage du projet",
@@ -21776,7 +21803,8 @@
   "1d712cbfb1c36bc6": "Nom du groupe",
   "54182e3ac0810b4a": "Groupes",
   "420555db7725881f": "Chats épinglés",
-  "64771e4da8a15f3c": "Nouvelle conversation dans le groupe",
+  "51132ea7f7d6b719": "Collapse group",
+  "2be364bec60ff861": "Expand group",
   "0221865211b9d262": "Options du groupe",
   "41a56c46e2dd681d": "Désépingler le groupe",
   "4da8560a17b4d404": "Épingler le groupe",
@@ -21876,6 +21904,8 @@
   "47b0ec14afc8d78e": ", en échec",
   "d65c42826207b5ea": ", terminé",
   "ed6d7d499e49f776": ", en cours",
+  "8826f152c05f3d42": "Expand folder",
+  "06df9d62810879ab": "Collapse folder",
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
   "689aaab6a2ebc383": ["Nouveau fil (", ["shortcut"], ")"],
@@ -21944,7 +21974,6 @@
   "cd23bfc604d8ef62": "Rouvrir la conversation",
   "ac6c0977de8b4c37": "Rouvrir",
   "6a80d673b6819ae7": "Réactiver",
-  "c83302e59dd9c71f": "Terminer",
   "a8f30f631e2b010e": "En attente de synchronisation avec son environnement",
   "374dac09151d4578": "En attente",
   "aca5896600bf173e": "Vous êtes actuellement sur une autre branche.",

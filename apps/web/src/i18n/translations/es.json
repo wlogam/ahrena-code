@@ -7378,6 +7378,38 @@
   "99020a2649fd8ba8": "¡Danos una estrella en GitHub para que lo sepamos!",
   "0bd1b8f50cb4b363": "Dar estrella en GitHub",
   "a9c009ddc444e832": "Descartar",
+  "969c6dfdfacd5f51": "Requiere atención",
+  "8e87a705b94895b2": "En ejecución",
+  "7e75d766a3f2e58f": ["Hide tab: ", ["title"]],
+  "7a44f4cd7ddd95ec": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Hidden tabs",
+        "one": [["count"], " more session"],
+        "other": [["count"], " more sessions"]
+      }
+    ]
+  ],
+  "8f27f2e09d5f29f2": ["Hidden in this strip (", ["count"], ")"],
+  "d1fd8d94bcd1e5e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["group"], " · ", ["count"], " session"],
+        "other": [["group"], " · ", ["count"], " sessions"]
+      }
+    ]
+  ],
+  "3da73251e71a30f9": "Archivar",
+  "c8f1a564df775b96": "Cambiar nombre",
+  "be0fe248b7107c31": "Move to another group",
+  "0a4d897ac2f3206b": "Desplazar pestañas a la izquierda",
+  "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "325de97987514769": "Desplazar pestañas a la derecha",
+  "64771e4da8a15f3c": "Nuevo chat en el grupo",
   "6df5a5badc04a75a": "Este equipo está apagado",
   "ae659281075cedc6": "No hay ningún equipo conectado",
   "3ad17519c118edf8": "Vuelve a encenderlo o conecta otro equipo.",
@@ -7767,7 +7799,6 @@
   "7ce4f5a680529296": [["title"], ", ", ["state"]],
   "21eea487049664c8": "Abrir en la vista principal",
   "5ecf4ad2b003c0c6": "Mantener abierta",
-  "c8f1a564df775b96": "Cambiar nombre",
   "59ae8adc37d6edc8": "Duplicada",
   "0d1065ad89bd06ba": "Cerrar las pestañas seleccionadas",
   "7e29158b49610cfd": "Cerrar las demás",
@@ -7777,8 +7808,6 @@
   "d9175a848697d7aa": "Panel de trabajo",
   "e11629372e332e53": "Añadir vista al panel",
   "eb2279b8e7b7659f": "Desplazar pestañas del panel",
-  "0a4d897ac2f3206b": "Desplazar pestañas a la izquierda",
-  "325de97987514769": "Desplazar pestañas a la derecha",
   "a8efad3dd1cdad73": "Host de dispositivos",
   "f8eb9982a2ef2897": "Abrir una vista",
   "15c3625e1fb38d6f": "Desplazar pestañas a la izquierda",
@@ -8458,8 +8487,6 @@
   "c96678bc79062621": "Close workspace tab (keeps chats and browser sessions)",
   "259e9ef66717a63a": "New workspace tab",
   "96dd1ce2f867a8aa": "Workspace tab actions",
-  "969c6dfdfacd5f51": "Requiere atención",
-  "8e87a705b94895b2": "En ejecución",
   "0f5b427987aa98b9": "Draft",
   "da9ea5b042584463": "New chat",
   "7f293b2001d3c37d": "Browser",
@@ -9553,6 +9580,7 @@
   ],
   "bb5a5ea74c0d66a4": "Fast y Ultrafast no están disponibles con esta conexión de ChatGPT. Usa un inicio de sesión existente de Codex CLI para las opciones de velocidad que admita tu cuenta.",
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
+  "c83302e59dd9c71f": "Finalizar",
   "5ccdfad88d67abce": "Ruta de navegación del hilo",
   "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
   "8db02b98d4297404": ["Acciones del hilo ", ["title"]],
@@ -18172,7 +18200,6 @@
   "93e0eb836924340b": "Elige un archivo de icono para el proyecto",
   "107ff5d9c23c6c12": "Fijar",
   "d2c450be66287f70": "Los proyectos fijados aparecen primero en los selectores de proyectos.",
-  "3da73251e71a30f9": "Archivar",
   "cae1a7e34f4bb4f7": "Oculto en los selectores de proyectos. Se conservan los hilos y archivos.",
   "ae211d5b43d0bd29": "Oculta el proyecto en los selectores de proyectos. Se conservan los hilos y archivos.",
   "40149cfc72f02040": "No se pudo archivar el proyecto",
@@ -21671,7 +21698,8 @@
   "1d712cbfb1c36bc6": "Nombre del grupo",
   "54182e3ac0810b4a": "Grupos",
   "420555db7725881f": "Chats fijados",
-  "64771e4da8a15f3c": "Nuevo chat en el grupo",
+  "51132ea7f7d6b719": "Collapse group",
+  "2be364bec60ff861": "Expand group",
   "0221865211b9d262": "Opciones del grupo",
   "41a56c46e2dd681d": "Desfijar grupo",
   "4da8560a17b4d404": "Fijar grupo",
@@ -21771,6 +21799,8 @@
   "47b0ec14afc8d78e": ", con errores",
   "d65c42826207b5ea": ", terminado",
   "ed6d7d499e49f776": ", en curso",
+  "8826f152c05f3d42": "Expand folder",
+  "06df9d62810879ab": "Collapse folder",
   "e2d530b6975f1016": "Descartar aviso de actualización del proveedor",
   "3cef7762c22f5fb1": "Descartar hasta que cambie el estado del proveedor",
   "689aaab6a2ebc383": ["Nuevo hilo (", ["shortcut"], ")"],
@@ -21839,7 +21869,6 @@
   "cd23bfc604d8ef62": "Reabrir chat",
   "ac6c0977de8b4c37": "Reabrir",
   "6a80d673b6819ae7": "Reactivar",
-  "c83302e59dd9c71f": "Finalizar",
   "a8f30f631e2b010e": "Esperando para sincronizar con su entorno",
   "374dac09151d4578": "Pendiente",
   "aca5896600bf173e": "Ahora mismo tienes otra rama en el checkout.",

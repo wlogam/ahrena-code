@@ -4049,6 +4049,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             members={entry.members}
                             expanded={expanded}
                             now={chatGroupsNow}
+                            onOpenLatest={() => undefined}
                             projects={projects
                               .filter((project) => !project.archivedAt)
                               .map((project) => ({
@@ -4115,6 +4116,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               collapsed={folder.collapsed}
                               hiddenThreads={folder.hiddenThreads}
                               onToggle={toggleProjectFolder}
+                              onOpenLatest={() => undefined}
                               onNewThread={startThreadInProjectFolder}
                               onContextMenu={handleProjectFolderContextMenu}
                             />,
