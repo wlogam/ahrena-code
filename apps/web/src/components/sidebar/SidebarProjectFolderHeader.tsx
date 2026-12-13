@@ -111,7 +111,6 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
               <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
             </span>
           ) : null}
-          {/* Widens to the new-thread button while it shows; empty, it also gives back its flex gap. */}
           <span
             className={cn(
               "flex min-w-0 shrink-0 justify-end group-hover/project-folder:min-w-4 group-has-[[data-sidebar-action-for]:focus]/project-folder:min-w-4 pointer-coarse:min-w-4",
@@ -141,7 +140,6 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           />
         </Button>
       </div>
-      {/* Sits over the count, which hides on hover or focus, and left of the chevron and its inset. */}
       <span className="absolute inset-y-0 right-[calc(var(--sidebar-row-content-inset)+--spacing(7))] flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
         <SharedTooltipTrigger
           render={

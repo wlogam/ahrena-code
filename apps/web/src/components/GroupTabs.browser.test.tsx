@@ -38,13 +38,12 @@ async function wide() {
   await page.viewport(1280, 800);
 }
 
-// The strip takes everything through props, so no router is involved.
-const NO_ROUTER = { router: false } as const;
+const NO_ROUTER_PROPS_ONLY_STRIP = { router: false } as const;
 
 it("draws the group's tabs with the active one selected and the sessions' signals", async () => {
   await wide();
   const { props } = setup();
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   const list = page.getByRole("tablist", { name: "Sessions in group Retro" });
   await expect.element(list).toBeVisible();
   await expect.element(list.getByRole("tab")).toHaveLength(4);
@@ -64,7 +63,7 @@ it("draws the group's tabs with the active one selected and the sessions' signal
 it("draws nothing for fewer than two visible tabs", async () => {
   await wide();
   const { props } = setup({ tabs: TABS.slice(0, 1) });
-  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   expect(screen.container.querySelector('[role="tablist"]')).toBeNull();
 });
 
@@ -80,7 +79,7 @@ it("dims an open archived or settled session and one being settled, none with a 
     ],
     activeId: "z",
   });
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   for (const title of ["Antiga", "Encerrada", "Pendente"]) {
     await expect
       .element(page.getByRole("button", { name: `Settle chat: ${title}` }))
@@ -103,7 +102,7 @@ it("shows only the active tab's title while the group loads, without extra tab r
       { id: "c", title: "", loading: true },
     ],
   });
-  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   await expect.element(page.getByRole("tab")).toHaveLength(1);
   expect(screen.container.querySelectorAll("[data-loading-tab]")).toHaveLength(2);
 });
@@ -111,7 +110,7 @@ it("shows only the active tab's title while the group loads, without extra tab r
 it("selects, settles and creates through the callbacks", async () => {
   await wide();
   const { props, handlers } = setup();
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   await userEvent.click(page.getByRole("tab", { name: "Status Preview" }));
   expect(handlers.onSelect).toHaveBeenCalledWith("d");
   await userEvent.click(page.getByRole("button", { name: "Settle chat: Status Preview" }));
@@ -126,7 +125,7 @@ it("selects, settles and creates through the callbacks", async () => {
 it("moves focus with the arrow keys, Home and End, and settles with Delete and Backspace", async () => {
   await wide();
   const { props, handlers } = setup();
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   const first = page.getByRole("tab", { name: "Spec do catálogo" });
   first.element().focus();
   await userEvent.keyboard("{ArrowRight}");
@@ -152,7 +151,7 @@ it("moves focus with the arrow keys, Home and End, and settles with Delete and B
 it("opens the tab menu with the right button and with Shift+F10", async () => {
   await wide();
   const { props, handlers } = setup();
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   await userEvent.click(page.getByRole("tab", { name: "Status Preview" }), { button: "right" });
   await expect.element(page.getByRole("menuitem", { name: "Settle" })).toBeVisible();
   await expect.element(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
@@ -177,7 +176,7 @@ it("offers only Unsettle on a settled tab's menu", async () => {
     tabs: [...TABS, { id: "s", title: "Encerrada", settled: true }],
     activeId: "s",
   });
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   await userEvent.click(page.getByRole("tab", { name: "Encerrada" }), { button: "right" });
   await expect.element(page.getByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
   await userEvent.click(page.getByRole("menuitem", { name: "Unsettle" }));
@@ -198,7 +197,10 @@ it("lists the tabs that do not fit and inherits their alert, with no hidden-tabs
   const container = document.createElement("div");
   container.style.width = "560px";
   document.body.append(container);
-  await using _screen = await render(<GroupTabs {...props} />, { ...NO_ROUTER, container });
+  await using _screen = await render(<GroupTabs {...props} />, {
+    ...NO_ROUTER_PROPS_ONLY_STRIP,
+    container,
+  });
   const more = page.getByRole("button", { name: /more sessions/ });
   await expect.element(more).toBeVisible();
   expect(more.element().querySelector('[aria-label="Needs attention"]')).not.toBeNull();
@@ -214,17 +216,17 @@ it("lists the tabs that do not fit and inherits their alert, with no hidden-tabs
 it("becomes a selector under 640px that flags another session needing an answer", async () => {
   await page.viewport(600, 800);
   const { props, handlers } = setup();
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   await expect.element(page.getByRole("tablist")).not.toBeInTheDocument();
   const selector = page.getByRole("button", { name: /Retro · Spec do catálogo/ });
   await expect.element(selector).toBeVisible();
   expect(selector.element().querySelector('[aria-label="Needs attention"]')).not.toBeNull();
   await userEvent.click(selector);
-  await userEvent.click(page.getByRole("menuitem", { name: /Status Preview/ }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Status Preview", exact: true }));
   expect(handlers.onSelect).toHaveBeenCalledWith("d");
 });
 
-it("settles, discards, unsettles and opens the actions menu from the narrow selector", async () => {
+it("settles with the keyboard, then discards, unsettles and opens the actions menu from the narrow selector", async () => {
   await page.viewport(600, 800);
   const { props, handlers } = setup({
     tabs: [
@@ -233,22 +235,27 @@ it("settles, discards, unsettles and opens the actions menu from the narrow sele
       { id: "s", title: "Encerrada", settled: true },
     ],
   });
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
-  const open = async () =>
-    userEvent.click(page.getByRole("button", { name: /Retro · Spec do catálogo/ }));
-  await open();
-  await userEvent.click(page.getByRole("button", { name: "Settle chat: Status Preview" }));
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  const selector = page.getByRole("button", { name: /Retro · Spec do catálogo/ });
+  selector.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("{ArrowDown>7}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Settle chat: Status Preview" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Enter}");
   expect(handlers.onSettle).toHaveBeenCalledWith("d");
-  await open();
-  await userEvent.click(page.getByRole("button", { name: "Discard draft: Rascunho" }));
+  await userEvent.click(selector);
+  await userEvent.click(page.getByRole("menuitem", { name: "Discard draft: Rascunho" }));
   expect(handlers.onDiscard).toHaveBeenCalledWith("r");
-  await open();
-  await userEvent.click(page.getByRole("button", { name: "Unsettle chat: Encerrada" }));
+  await userEvent.click(selector);
+  await userEvent.click(page.getByRole("menuitem", { name: "Unsettle chat: Encerrada" }));
   expect(handlers.onUnsettle).toHaveBeenCalledWith("s");
-  await open();
-  await userEvent.click(page.getByRole("menuitem", { name: /Kick-off notas/ }), {
-    button: "right",
-  });
+  await userEvent.click(selector);
+  await userEvent.click(
+    page.getByRole("menuitem", { name: /^(Needs attention )?Kick-off notas$/ }),
+    { button: "right" },
+  );
   await userEvent.click(page.getByRole("menuitem", { name: "Rename" }));
   expect(handlers.onRename).toHaveBeenCalledWith("c");
 });

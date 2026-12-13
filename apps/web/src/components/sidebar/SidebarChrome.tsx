@@ -263,7 +263,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
   const handleSettledClick = () => {
     closeMobileSidebar();
-    // The route belongs to the state layer, so it is not in the typed route tree yet.
     void navigate({ href: "/settled" });
   };
   const handleSettingsClick = () => {

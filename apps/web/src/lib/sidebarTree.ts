@@ -34,7 +34,6 @@ export function installSidebarTree(root: HTMLElement) {
       : null;
   };
 
-  // A header whose own click opens something names its fold button, which the arrows click instead.
   const toggleRow = (row: HTMLElement) => {
     const toggle = root.querySelector<HTMLElement>(
       `[data-sidebar-toggle-for="${CSS.escape(row.dataset.sidebarRow ?? "")}"]`,
@@ -64,7 +63,6 @@ export function installSidebarTree(root: HTMLElement) {
       rows.find((row) => row.dataset.sidebarRow === focusedId) ??
       rows.find((row) => row.dataset.sidebarRow === focusedParent) ??
       rows[Math.min(Math.max(focusedIndex, 0), rows.length - 1)];
-    // A settled row leaves the list; scrolling after it fights the route reveal.
     target?.focus({ preventScroll: true });
   };
 

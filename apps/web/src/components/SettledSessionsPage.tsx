@@ -11,9 +11,7 @@ export type SettledSessionsView = "group" | "recent";
 export interface SettledSessionRow {
   readonly id: string;
   readonly title: string;
-  /** Null for a session outside every group; the section key, so two groups may share a name. */
   readonly groupId: string | null;
-  /** Display only. */
   readonly groupLabel: string | null;
   readonly settledAt: string;
   readonly unsettling?: boolean;
@@ -23,7 +21,6 @@ export interface SettledSessionRow {
 export interface SettledSessionsPageProps {
   readonly status: "loading" | "error" | "ready";
   readonly rows: readonly SettledSessionRow[];
-  /** All settled sessions, loaded or not, for the header. */
   readonly totalCount?: number | undefined;
   readonly hasMore: boolean;
   readonly loadMoreFailed: boolean;

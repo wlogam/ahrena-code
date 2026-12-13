@@ -12,6 +12,8 @@ import { render } from "../../../test/render";
 import { ChatGroupHeader, ChatStatusTabs } from "./ChatGroupControls";
 
 const GROUP = { id: "retro", name: "Retro", collapsed: true, threadKeys: [] };
+const SETTINGS_STORE_AND_DRAG_CONTEXT_ONLY = { router: false } as const;
+const PROPS_ONLY_TABS_NO_ROUTER = { router: false } as const;
 
 async function mount(expanded: boolean) {
   __setClientSettingsForTests({
@@ -33,8 +35,7 @@ async function mount(expanded: boolean) {
         />
       </ul>
     </DndContext>,
-    // The header reads only the settings store and the drag context mounted here.
-    { router: false },
+    SETTINGS_STORE_AND_DRAG_CONTEXT_ONLY,
   );
   return { screen, onOpenLatest };
 }
@@ -93,7 +94,7 @@ function mountTabs(overrides: Partial<ComponentProps<typeof ChatStatusTabs>> = {
 
 it("keeps Settled out of the More menu", async () => {
   const { element } = mountTabs();
-  await using _screen = await render(element, { router: false });
+  await using _screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
   await userEvent.click(page.getByRole("button", { name: "More status filters" }));
   await expect.element(page.getByRole("menuitemradio", { name: /Snoozed/ })).toBeVisible();
   expect(page.getByRole("menuitemradio", { name: /Settled/ }).elements()).toHaveLength(0);
@@ -101,7 +102,7 @@ it("keeps Settled out of the More menu", async () => {
 
 it("sorts from an icon button next to More, and marks a non-default order", async () => {
   const { element, onSortChange } = mountTabs();
-  await using screen = await render(element, { router: false });
+  await using screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
   const sort = page.getByRole("button", { name: "Sort" });
   expect(screen.container.querySelector("[data-sort-changed]")).toBeNull();
   await userEvent.click(sort);

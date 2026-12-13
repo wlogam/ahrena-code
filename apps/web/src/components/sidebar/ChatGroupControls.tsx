@@ -98,7 +98,6 @@ export function ChatStatusTabs(props: {
   threads: readonly EnvironmentThreadShell[];
   settledCount: number;
   now: string;
-  /** Sorting is drawn only once the state layer passes `onSortChange`. */
   sort?: ChatListSort;
   onSortChange?: (value: ChatListSort) => void;
 }) {

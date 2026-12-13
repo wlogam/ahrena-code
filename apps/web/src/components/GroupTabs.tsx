@@ -29,7 +29,6 @@ export interface GroupTabItem {
   readonly attention?: boolean;
   readonly archived?: boolean;
   readonly settled?: boolean;
-  /** A Settle is in flight: the tab stays dimmed and cannot be settled twice. */
   readonly settling?: boolean;
   readonly draft?: boolean;
   readonly loading?: boolean;
@@ -282,45 +281,34 @@ function NarrowTabAction(props: {
   onSettle: (id: string) => void;
   onUnsettle: (id: string) => void;
   onDiscard: (id: string) => void;
-  onDone: () => void;
 }) {
   const gt = useGT();
   const { tab } = props;
-  const act = (action: (id: string) => void) => () => {
-    props.onDone();
-    action(tab.id);
-  };
   if (tab.settled) {
     return (
-      <Button
-        variant="ghost"
-        size="xs"
+      <MenuItem
         aria-label={gt`Unsettle chat: ${{ title: tab.title }}`}
-        onClick={act(props.onUnsettle)}
+        onClick={() => props.onUnsettle(tab.id)}
       >
         {gt({ context: "group tab menu: undo ending a session" })`Unsettle`}
-      </Button>
+      </MenuItem>
     );
   }
   if (tab.archived || tab.settling) return null;
   return tab.draft ? (
-    <Button
-      variant="ghost"
-      size="xs"
+    <MenuItem
       aria-label={gt`Discard draft: ${{ title: tab.title }}`}
-      onClick={act(props.onDiscard)}
+      onClick={() => props.onDiscard(tab.id)}
     >
       {gt`Discard`}
-    </Button>
+    </MenuItem>
   ) : (
-    <Button
-      variant="ghost"
-      size="xs"
+    <MenuItem
       aria-label={gt`Settle chat: ${{ title: tab.title }}`}
-      onClick={act(props.onSettle)}
+      onClick={() => props.onSettle(tab.id)}
     >
       {gt({ context: "group tab menu: end a session" })`Settle`}
-    </Button>
+    </MenuItem>
   );
 }
 
@@ -369,7 +357,7 @@ function NarrowSelector(
             )}`}
           </MenuGroupLabel>
           {tabs.map((tab) => (
-            <div
+            <MenuGroup
               key={tab.id}
               className="flex items-center"
               onContextMenu={(event) => {
@@ -390,9 +378,8 @@ function NarrowSelector(
                 onSettle={props.onSettle}
                 onUnsettle={props.onUnsettle}
                 onDiscard={props.onDiscard}
-                onDone={() => setOpen(false)}
               />
-            </div>
+            </MenuGroup>
           ))}
         </MenuGroup>
       </MenuPopup>

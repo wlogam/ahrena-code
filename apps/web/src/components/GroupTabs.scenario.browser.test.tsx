@@ -6,8 +6,6 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
-// The route loads ChatView lazily, and its first transform takes seconds; importing it here
-// keeps that out of the test's timeout.
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
@@ -20,7 +18,6 @@ import {
 } from "../../test/fakeEnvironment";
 import { render } from "../../test/render";
 
-// The socket is the only fake layer.
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
   const [actual, { fakeDriver }, Layer] = await Promise.all([
     importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
@@ -64,7 +61,6 @@ async function mountAt(threadId: string) {
   return { router, app: await render(<AppRoot router={router} />, { router: false }) };
 }
 
-// Red until the contract layer wires the strip, Settle and the Settled sessions page; remove `.fails` there.
 it.fails("shows the group's strip, switches, settles from the tab and finds it in Settled sessions", async () => {
   using _env = installFakeEnvironment([...retro, obsidian], {
     acceptCommands: true,
