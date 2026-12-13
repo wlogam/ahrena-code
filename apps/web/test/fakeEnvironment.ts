@@ -238,6 +238,8 @@ export interface FakeThread {
   readonly providerSubagentOf?: ThreadId;
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
   readonly olderSettled?: true;
+  /** Makes this a settled thread the shell lists; accepted settle and unsettle commands flip it. */
+  readonly settled?: true;
   /** Makes this a thread whose snooze has ended, which the sidebar marks Woke until it is visited. */
   readonly woke?: true;
   /** Makes this a thread deleted on the server: the shell leaves it out and its detail says so. */
@@ -291,6 +293,12 @@ export function threadWithHistory(
 
 const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSubagentOf;
 
+const omitSettled = ({
+  settled: _settled,
+  olderSettled: _older,
+  ...rest
+}: FakeThread): FakeThread => rest;
+
 function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
   const latest = thread.runs.at(-1);
   const modelSelection = thread.modelSelection ?? MODEL;
@@ -335,8 +343,8 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     createdAt: AT,
     updatedAt: AT,
     archivedAt: null,
-    settledOverride: thread.olderSettled ? "settled" : null,
-    settledAt: thread.olderSettled ? AT : null,
+    settledOverride: thread.olderSettled || thread.settled ? "settled" : null,
+    settledAt: thread.olderSettled || thread.settled ? AT : null,
     lastVisitedAt: AT,
     deletedAt: null,
     ...(thread.woke ? { snoozedAt: AT, snoozedUntil: WOKE_AT } : {}),
@@ -473,6 +481,30 @@ const handlers: Record<string, (input: never) => unknown> = {
     Effect.suspend(() => {
       dispatched.push(command);
       if (acceptCommands && !holdCommand(command)) {
+        if (
+          (command.type === "thread.settle" || command.type === "thread.unsettle") &&
+          shellSubscriber !== null
+        ) {
+          const settled = command.type === "thread.settle";
+          const updated = threads.map((thread) =>
+            thread.id !== command.threadId
+              ? thread
+              : settled
+                ? { ...thread, settled: true as const }
+                : omitSettled(thread),
+          );
+          threads = updated;
+          const changed = updated.find((thread) => thread.id === command.threadId);
+          sequence += 1;
+          return changed
+            ? Queue.offer(shellSubscriber, {
+                kind: "thread.updated",
+                sequence,
+                location: "active",
+                thread: shellOf(changed),
+              }).pipe(Effect.as({ sequence }))
+            : Effect.succeed({ sequence });
+        }
         if (command.type !== "thread.fork" || !command.sideChat || shellSubscriber === null)
           return Effect.succeed({ sequence: sequence + 1 });
         const fork: FakeThread = {

@@ -8017,9 +8017,6 @@
   "3b9253caa570fffe": "Ativo",
   "abfca5724188e907": "Trabalhando",
   "738ac7479292dfc6": "Adiadas",
-  "663f4b255cfd45d7": "Concluídas",
-  "3fa8f2db539948b2": "Carregando",
-  "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
   "6392f9e0f61ae70c": "Nenhum projeto ainda",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
@@ -8850,6 +8847,17 @@
       }
     ]
   ],
+  "ce0a98405ea7988c": [
+    "Encerramento desfeito em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "7863022caf672849": [
     [
       "count",
@@ -8892,6 +8900,17 @@
   ],
   "0571a101175a0207": [
     "Conclusão desfeita em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "2d2fc96a51cba60b": [
+    "Encerramento refeito em ",
     [
       "count",
       "plural",
@@ -9039,6 +9058,7 @@
   "e0cbb5c79ac6b295": "Falha ao excluir o worktree",
   "3599d3336a5a308f": "Worktree excluído, mas a atualização do status do Git falhou",
   "172d26ad9ab3c6e3": ["Não foi possível remover ", ["path"], ". ", ["message"]],
+  "370eb422a810aa78": "Falha ao refazer o encerramento",
   "397b79de870fa784": "1 thread fixada",
   "f61766fb193b1c87": "Falha ao desfazer a desafixação",
   "94a54b6af4ff09a7": "Falha ao desfazer a conclusão",
@@ -9632,6 +9652,7 @@
   ],
   "bb5a5ea74c0d66a4": "Fast e Ultrafast não estão disponíveis com esta conexão do ChatGPT. Use um login existente do Codex CLI para as opções de velocidade que sua conta permite.",
   "5c0eb4217bb673bd": "Usando o plano do ChatGPT",
+  "909a4325ee05fb85": ["Encerrada \"", ["title"], "\""],
   "5ccdfad88d67abce": "Trilha da thread",
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
   "8db02b98d4297404": ["Ações da thread ", ["title"]],
@@ -9997,6 +10018,9 @@
       }
     ]
   ],
+  "3fbfdc98bcf7e351": "Renomear chat",
+  "91476e5113922511": "Título do chat",
+  "ab72d114d0d156a9": "Salvar",
   "63f75ec36920cae5": "A API da área de transferência não está disponível ao copiar o link de convidado.",
   "c7ba48a2a49be332": "Falha ao copiar o link de convidado para a área de transferência.",
   "8d28dd7db37deb81": "Não foi possível criar um link de convidado.",
@@ -10395,7 +10419,6 @@
   "83573caaca81c9e4": "Recolher plano",
   "ab327fb1fdb92a79": "Expandir plano",
   "0a9329ecdd07ae0d": "Salvando...",
-  "ab72d114d0d156a9": "Salvar",
   "ac670afc4c280e6f": "Baixar como Markdown",
   "7b4d16e6e203579d": "Salvar no workspace",
   "2e6574ee1fa81515": "Salvar plano no workspace",
@@ -15854,6 +15877,7 @@
   "8b3cdd5bc557db66": "Saindo",
   "5271f62a8c9e39ef": "Sair",
   "0e103942c3075828": "Projeto para as sessões ACP",
+  "3fa8f2db539948b2": "Carregando",
   "7f6d7b2143902b76": "Listar sessões",
   "0de5bb0237ad2aac": "Importada",
   "d76b0cdb99764c73": "Importando",
@@ -21931,6 +21955,16 @@
       {
         "=1": "Concluída,",
         "other": [["count"], " concluídas,"]
+      }
+    ]
+  ],
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Encerramento desfeito,",
+        "other": [["count"], " encerramentos desfeitos,"]
       }
     ]
   ],

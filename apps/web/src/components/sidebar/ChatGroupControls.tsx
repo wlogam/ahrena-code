@@ -22,6 +22,7 @@ import {
   chatStatus,
   PINNED_CHAT_GROUP_ID,
   type ChatGroup,
+  type ChatListSort,
   type ChatStatus,
   type ChatStatusFilter,
 } from "../../sidebarChatGroups";
@@ -52,8 +53,6 @@ function useChatStatusLabels() {
     problem: gt`Issues`,
   };
 }
-export type ChatListSort = "group" | "recent";
-
 function ChatSortMenu(props: { value: ChatListSort; onChange: (value: ChatListSort) => void }) {
   const gt = useGT();
   const changed = props.value !== "group";
@@ -96,7 +95,6 @@ export function ChatStatusTabs(props: {
   value: ChatStatusFilter;
   onChange: (value: ChatStatusFilter) => void;
   threads: readonly EnvironmentThreadShell[];
-  settledCount: number;
   now: string;
   sort?: ChatListSort;
   onSortChange?: (value: ChatListSort) => void;
@@ -106,12 +104,8 @@ export function ChatStatusTabs(props: {
   const keys = ["all", "attention", "working"] as const;
   const moreKeys = ["snoozed", "idle", "problem"] as const;
   const moreSelected = moreKeys.some((key) => key === props.value);
-  const loadedSettled = props.threads.filter(
-    (thread) => thread.settledOverride === "settled",
-  ).length;
   const countFor = (key: ChatStatusFilter) =>
-    props.threads.filter((thread) => key === "all" || chatStatus(thread, props.now) === key)
-      .length + (key === "all" ? Math.max(0, props.settledCount - loadedSettled) : 0);
+    props.threads.filter((thread) => key === "all" || chatStatus(thread, props.now) === key).length;
   return (
     <div className="mx-2 mb-2 pt-2">
       <div className="flex min-w-0 items-center gap-1">

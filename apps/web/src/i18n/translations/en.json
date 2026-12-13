@@ -7884,9 +7884,6 @@
   "3b9253caa570fffe": "Active",
   "abfca5724188e907": "Working",
   "738ac7479292dfc6": "Snoozed",
-  "663f4b255cfd45d7": "Settled",
-  "3fa8f2db539948b2": "Loading",
-  "b655b62eded46c1a": "Could not load older threads. Retry",
   "08ff4b5e32bc46b8": "No matching projects.",
   "6392f9e0f61ae70c": "No projects yet",
   "19df05d390e2c3ae": "Show all projects",
@@ -8679,6 +8676,17 @@
       }
     ]
   ],
+  "ce0a98405ea7988c": [
+    "Unsettled ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "7863022caf672849": [
     "Snoozed ",
     [
@@ -8725,6 +8733,17 @@
   ],
   "0571a101175a0207": [
     "Undid settle of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "2d2fc96a51cba60b": [
+    "Undid unsettle of ",
     [
       "count",
       "plural",
@@ -8862,6 +8881,7 @@
   "e0cbb5c79ac6b295": "Failed to delete worktree",
   "3599d3336a5a308f": "Worktree deleted, but Git status refresh failed",
   "172d26ad9ab3c6e3": ["Could not remove ", ["path"], ". ", ["message"]],
+  "370eb422a810aa78": "Failed to undo unsettle",
   "397b79de870fa784": "Pinned 1 thread",
   "f61766fb193b1c87": "Failed to undo unpin",
   "94a54b6af4ff09a7": "Failed to undo settle",
@@ -9455,6 +9475,7 @@
   ],
   "bb5a5ea74c0d66a4": "Fast and Ultrafast are unavailable with this ChatGPT connection. Use an existing Codex CLI login for speed options your account supports.",
   "5c0eb4217bb673bd": "Using ChatGPT plan",
+  "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
   "5ccdfad88d67abce": "Thread breadcrumb",
   "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
   "8db02b98d4297404": ["Thread actions for ", ["title"]],
@@ -9808,6 +9829,9 @@
       }
     ]
   ],
+  "3fbfdc98bcf7e351": "Rename chat",
+  "91476e5113922511": "Chat title",
+  "ab72d114d0d156a9": "Save",
   "63f75ec36920cae5": "Clipboard API is unavailable while copying guest link.",
   "c7ba48a2a49be332": "Failed to copy guest link to the clipboard.",
   "8d28dd7db37deb81": "Could not create a guest link.",
@@ -10207,7 +10231,6 @@
   "83573caaca81c9e4": "Collapse plan",
   "ab327fb1fdb92a79": "Expand plan",
   "0a9329ecdd07ae0d": "Saving...",
-  "ab72d114d0d156a9": "Save",
   "ac670afc4c280e6f": "Download as markdown",
   "7b4d16e6e203579d": "Save to workspace",
   "2e6574ee1fa81515": "Save plan to workspace",
@@ -15632,6 +15655,7 @@
   "8b3cdd5bc557db66": "Logging out",
   "5271f62a8c9e39ef": "Log out",
   "0e103942c3075828": "Project for ACP sessions",
+  "3fa8f2db539948b2": "Loading",
   "7f6d7b2143902b76": "List sessions",
   "0de5bb0237ad2aac": "Imported",
   "d76b0cdb99764c73": "Importing",
@@ -21652,6 +21676,16 @@
       {
         "=1": "Settled,",
         "other": ["Settled ", ["count"], ","]
+      }
+    ]
+  ],
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unsettled,",
+        "other": ["Unsettled ", ["count"], ","]
       }
     ]
   ],

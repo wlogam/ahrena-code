@@ -8064,9 +8064,6 @@
   "3b9253caa570fffe": "Actif",
   "abfca5724188e907": "En cours",
   "738ac7479292dfc6": "Reportées",
-  "663f4b255cfd45d7": "Terminées",
-  "3fa8f2db539948b2": "Chargement",
-  "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
   "08ff4b5e32bc46b8": "Aucun projet correspondant.",
   "6392f9e0f61ae70c": "Pas encore de projet",
   "19df05d390e2c3ae": "Afficher tous les projets",
@@ -8872,6 +8869,17 @@
       }
     ]
   ],
+  "ce0a98405ea7988c": [
+    "Unsettled ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "7863022caf672849": [
     [
       "count",
@@ -8920,6 +8928,17 @@
       {
         "one": [["count"], " fil"],
         "other": [["count"], " fils"]
+      }
+    ]
+  ],
+  "2d2fc96a51cba60b": [
+    "Undid unsettle of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
       }
     ]
   ],
@@ -9058,6 +9077,7 @@
   "e0cbb5c79ac6b295": "Échec de la suppression du worktree",
   "3599d3336a5a308f": "Worktree supprimé, mais l’actualisation du statut Git a échoué",
   "172d26ad9ab3c6e3": ["Impossible de supprimer ", ["path"], ". ", ["message"]],
+  "370eb422a810aa78": "Failed to undo unsettle",
   "397b79de870fa784": "1 fil épinglé",
   "f61766fb193b1c87": "Échec de l’annulation du désépinglage",
   "94a54b6af4ff09a7": "Échec de l’annulation de la clôture",
@@ -9654,6 +9674,7 @@
   ],
   "bb5a5ea74c0d66a4": "Fast et Ultrafast ne sont pas disponibles avec cette connexion ChatGPT. Utilisez une connexion Codex CLI existante pour les options de vitesse prises en charge par votre compte.",
   "5c0eb4217bb673bd": "Forfait ChatGPT utilisé",
+  "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
   "5ccdfad88d67abce": "Fil d’Ariane du fil",
   "e250dd3ecc9f364a": ["Ouvrir le fil parent : ", ["title"]],
   "8db02b98d4297404": ["Actions du fil ", ["title"]],
@@ -10027,6 +10048,9 @@
       }
     ]
   ],
+  "3fbfdc98bcf7e351": "Rename chat",
+  "91476e5113922511": "Chat title",
+  "ab72d114d0d156a9": "Enregistrer",
   "63f75ec36920cae5": "L’API Presse-papiers n’est pas disponible pour copier le lien invité.",
   "c7ba48a2a49be332": "Impossible de copier le lien invité dans le presse-papiers.",
   "8d28dd7db37deb81": "Impossible de créer un lien invité.",
@@ -10425,7 +10449,6 @@
   "83573caaca81c9e4": "Réduire le plan",
   "ab327fb1fdb92a79": "Développer le plan",
   "0a9329ecdd07ae0d": "Enregistrement...",
-  "ab72d114d0d156a9": "Enregistrer",
   "ac670afc4c280e6f": "Télécharger en Markdown",
   "7b4d16e6e203579d": "Enregistrer dans l’espace de travail",
   "2e6574ee1fa81515": "Enregistrer le plan dans l’espace de travail",
@@ -15891,6 +15914,7 @@
   "8b3cdd5bc557db66": "Déconnexion",
   "5271f62a8c9e39ef": "Se déconnecter",
   "0e103942c3075828": "Projet pour les sessions ACP",
+  "3fa8f2db539948b2": "Chargement",
   "7f6d7b2143902b76": "Lister les sessions",
   "0de5bb0237ad2aac": "Importée",
   "d76b0cdb99764c73": "Import",
@@ -22020,6 +22044,16 @@
       {
         "=1": "Clos,",
         "other": [["count"], " clos,"]
+      }
+    ]
+  ],
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unsettled,",
+        "other": ["Unsettled ", ["count"], ","]
       }
     ]
   ],

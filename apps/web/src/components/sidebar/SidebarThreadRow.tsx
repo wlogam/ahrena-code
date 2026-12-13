@@ -667,6 +667,8 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: 
 
 type SidebarThreadRowProps = {
   organizationStatus?: boolean;
+  /** The chat group's name, shown on the row when the list is sorted as one. */
+  groupLabel?: string | null;
   search?:
     | {
         query: string;
@@ -2068,7 +2070,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         {props.organizationStatus ? (
           <div className="flex items-center justify-between gap-2 px-(--sidebar-row-content-inset) pt-2">
-            <ThreadCoordinator thread={thread} />
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ThreadCoordinator thread={thread} />
+              {props.groupLabel ? (
+                <span className="truncate rounded-full border border-border px-1.5 text-2xs text-muted-foreground">
+                  {props.groupLabel}
+                </span>
+              ) : null}
+            </span>
             <span className="flex shrink-0 flex-col items-end gap-0.5">
               <ChatStateIndicator status={chatStatus(thread, organizationNow)} />
               {props.snoozeWakeLabelText ? (

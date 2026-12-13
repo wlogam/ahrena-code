@@ -82,7 +82,6 @@ function mountTabs(overrides: Partial<ComponentProps<typeof ChatStatusTabs>> = {
         value="all"
         onChange={() => {}}
         threads={THREADS}
-        settledCount={0}
         now="2026-01-01T00:00:00.000Z"
         sort="group"
         onSortChange={onSortChange}

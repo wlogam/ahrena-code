@@ -22,6 +22,14 @@ const SHORT_SUMMARY = {
         other: part`Settled ${{ count }},`,
       },
     )}`,
+  Unsettled: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Unsettled,",
+        other: part`Unsettled ${{ count }},`,
+      },
+    )}`,
   Snoozed: ({ count }: { count: number }) =>
     msg`${plural(
       { count },

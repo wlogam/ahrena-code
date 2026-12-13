@@ -8079,9 +8079,6 @@
   "3b9253caa570fffe": "Aktiv",
   "abfca5724188e907": "Arbeitet",
   "738ac7479292dfc6": "Zurückgestellt",
-  "663f4b255cfd45d7": "Abgeschlossen",
-  "3fa8f2db539948b2": "Wird geladen",
-  "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
   "08ff4b5e32bc46b8": "Keine passenden Projekte.",
   "6392f9e0f61ae70c": "Noch keine Projekte",
   "19df05d390e2c3ae": "Alle Projekte anzeigen",
@@ -8892,6 +8889,17 @@
     ],
     " erledigt"
   ],
+  "ce0a98405ea7988c": [
+    "Unsettled ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "7863022caf672849": [
     [
       "count",
@@ -8947,6 +8955,17 @@
       }
     ],
     " rückgängig gemacht"
+  ],
+  "2d2fc96a51cba60b": [
+    "Undid unsettle of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
   ],
   "d71cced3cd224ea9": [
     "Zurückstellen von ",
@@ -9090,6 +9109,7 @@
   "e0cbb5c79ac6b295": "Worktree konnte nicht gelöscht werden",
   "3599d3336a5a308f": "Worktree gelöscht, aber der Git-Status konnte nicht aktualisiert werden",
   "172d26ad9ab3c6e3": [["path"], " konnte nicht entfernt werden. ", ["message"]],
+  "370eb422a810aa78": "Failed to undo unsettle",
   "397b79de870fa784": "1 Thread angeheftet",
   "f61766fb193b1c87": "Loslösen konnte nicht rückgängig gemacht werden",
   "94a54b6af4ff09a7": "Erledigen konnte nicht rückgängig gemacht werden",
@@ -9682,6 +9702,7 @@
   ],
   "bb5a5ea74c0d66a4": "Fast und Ultrafast sind mit dieser ChatGPT-Verbindung nicht verfügbar. Verwende ein vorhandenes Codex-CLI-Login für die Geschwindigkeitsoptionen, die dein Konto unterstützt.",
   "5c0eb4217bb673bd": "ChatGPT-Abo wird verwendet",
+  "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
   "5ccdfad88d67abce": "Thread-Pfad",
   "e250dd3ecc9f364a": ["Übergeordneten Thread öffnen: ", ["title"]],
   "8db02b98d4297404": ["Thread-Aktionen für ", ["title"]],
@@ -10052,6 +10073,9 @@
       }
     ]
   ],
+  "3fbfdc98bcf7e351": "Rename chat",
+  "91476e5113922511": "Chat title",
+  "ab72d114d0d156a9": "Speichern",
   "63f75ec36920cae5": "Die Zwischenablage-API ist beim Kopieren des Gast-Links nicht verfügbar.",
   "c7ba48a2a49be332": "Der Gast-Link konnte nicht in die Zwischenablage kopiert werden.",
   "8d28dd7db37deb81": "Gastlink konnte nicht erstellt werden.",
@@ -10452,7 +10476,6 @@
   "83573caaca81c9e4": "Plan einklappen",
   "ab327fb1fdb92a79": "Plan ausklappen",
   "0a9329ecdd07ae0d": "Wird gespeichert...",
-  "ab72d114d0d156a9": "Speichern",
   "ac670afc4c280e6f": "Als Markdown herunterladen",
   "7b4d16e6e203579d": "Im Arbeitsbereich speichern",
   "2e6574ee1fa81515": "Plan im Arbeitsbereich speichern",
@@ -15881,6 +15904,7 @@
   "8b3cdd5bc557db66": "Wird abgemeldet",
   "5271f62a8c9e39ef": "Abmelden",
   "0e103942c3075828": "Projekt für ACP-Sitzungen",
+  "3fa8f2db539948b2": "Wird geladen",
   "7f6d7b2143902b76": "Sitzungen auflisten",
   "0de5bb0237ad2aac": "Importiert",
   "d76b0cdb99764c73": "Wird importiert",
@@ -21989,6 +22013,16 @@
       {
         "=1": "Erledigt,",
         "other": [["count"], " erledigt,"]
+      }
+    ]
+  ],
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unsettled,",
+        "other": ["Unsettled ", ["count"], ","]
       }
     ]
   ],

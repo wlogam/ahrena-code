@@ -805,6 +805,26 @@ export function useThreadActions() {
     });
   };
 
+  const unsettleThreadWithUndo = async (target: ScopedThreadRef) => {
+    const action = ThreadUndo.begin("unsettle", scopedThreadKey(target));
+    const result = await unsettleThread(target);
+    if (result._tag !== "Success") {
+      action.finish();
+      return result;
+    }
+    showThreadUndoNotice({
+      action: "Unsettled",
+      claim: action,
+      undo: () =>
+        settleThreadMutation({
+          environmentId: target.environmentId,
+          input: { threadId: target.threadId },
+        }),
+      failureTitle: m(msg("Failed to undo unsettle")),
+    });
+    return result;
+  };
+
   const setThreadAutoSettle = async (target: ScopedThreadRef, enabled: boolean) => {
     if (!readEnvironmentSupportsAutoSettleOptOut(target.environmentId)) {
       return AsyncResult.failure(
@@ -904,6 +924,7 @@ export function useThreadActions() {
     // treats either as a promotion that un-settles; settling supersedes them.
     ThreadUndo.invalidate("pin", scopedThreadKey(target));
     ThreadUndo.invalidate("snooze", scopedThreadKey(target));
+    ThreadUndo.invalidate("unsettle", scopedThreadKey(target));
     const action = ThreadUndo.begin("settle", scopedThreadKey(target));
     const result = await settleThreadMutation({
       environmentId: target.environmentId,
@@ -1109,6 +1130,7 @@ export function useThreadActions() {
     confirmAndDeleteThread,
     settleThread,
     unsettleThread,
+    unsettleThreadWithUndo,
     snoozeThread,
     unsnoozeThread,
     pinThread,

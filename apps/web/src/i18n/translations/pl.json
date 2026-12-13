@@ -8791,9 +8791,6 @@
   "3b9253caa570fffe": "Aktywny",
   "abfca5724188e907": "Pracuje",
   "738ac7479292dfc6": "Odłożone",
-  "663f4b255cfd45d7": "Zakończone",
-  "3fa8f2db539948b2": "Wczytywanie",
-  "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
   "08ff4b5e32bc46b8": "Brak pasujących projektów.",
   "6392f9e0f61ae70c": "Nie ma jeszcze projektów",
   "19df05d390e2c3ae": "Pokaż wszystkie projekty",
@@ -9740,6 +9737,17 @@
       }
     ]
   ],
+  "ce0a98405ea7988c": [
+    "Unsettled ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "7863022caf672849": [
     "Uśpiono ",
     [
@@ -9802,6 +9810,17 @@
         "many": [["count"], " wątków"],
         "one": [["count"], " wątku"],
         "other": [["count"], " wątków"]
+      }
+    ]
+  ],
+  "2d2fc96a51cba60b": [
+    "Undid unsettle of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
       }
     ]
   ],
@@ -9944,6 +9963,7 @@
   "e0cbb5c79ac6b295": "Nie udało się usunąć worktree",
   "3599d3336a5a308f": "Worktree usunięty, ale odświeżenie statusu Gita nie powiodło się",
   "172d26ad9ab3c6e3": ["Nie udało się usunąć ", ["path"], ". ", ["message"]],
+  "370eb422a810aa78": "Failed to undo unsettle",
   "397b79de870fa784": "Przypięto 1 wątek",
   "f61766fb193b1c87": "Nie udało się cofnąć odpięcia",
   "94a54b6af4ff09a7": "Nie udało się cofnąć dokończenia",
@@ -10553,6 +10573,7 @@
   ],
   "bb5a5ea74c0d66a4": "Opcje Fast i Ultrafast są niedostępne przy tym połączeniu ChatGPT. Użyj istniejącego loginu Codex CLI, aby korzystać z opcji prędkości obsługiwanych przez Twoje konto.",
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",
+  "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
   "e250dd3ecc9f364a": ["Otwórz nadrzędny wątek: ", ["title"]],
   "8db02b98d4297404": ["Działania wątku dla ", ["title"]],
@@ -10936,6 +10957,9 @@
       }
     ]
   ],
+  "3fbfdc98bcf7e351": "Rename chat",
+  "91476e5113922511": "Chat title",
+  "ab72d114d0d156a9": "Zapisz",
   "63f75ec36920cae5": "Clipboard API jest niedostępne podczas kopiowania linku gościa.",
   "c7ba48a2a49be332": "Nie udało się skopiować linku gościa do schowka.",
   "8d28dd7db37deb81": "Nie udało się utworzyć linku gościa.",
@@ -11341,7 +11365,6 @@
   "83573caaca81c9e4": "Zwiń plan",
   "ab327fb1fdb92a79": "Rozwiń plan",
   "0a9329ecdd07ae0d": "Zapisywanie...",
-  "ab72d114d0d156a9": "Zapisz",
   "ac670afc4c280e6f": "Pobierz jako markdown",
   "7b4d16e6e203579d": "Zapisz w obszarze roboczym",
   "2e6574ee1fa81515": "Zapisz plan w obszarze roboczym",
@@ -17167,6 +17190,7 @@
   "8b3cdd5bc557db66": "Wylogowywanie",
   "5271f62a8c9e39ef": "Wyloguj się",
   "0e103942c3075828": "Projekt dla sesji ACP",
+  "3fa8f2db539948b2": "Wczytywanie",
   "7f6d7b2143902b76": "Wyświetl listę sesji",
   "0de5bb0237ad2aac": "Zaimportowane",
   "d76b0cdb99764c73": "Importowanie",
@@ -23448,6 +23472,16 @@
         "few": ["Dokończone ", ["count"], ","],
         "many": ["Dokończone ", ["count"], ","],
         "other": ["Dokończone ", ["count"], ","]
+      }
+    ]
+  ],
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unsettled,",
+        "other": ["Unsettled ", ["count"], ","]
       }
     ]
   ],

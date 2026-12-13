@@ -8021,9 +8021,6 @@
   "3b9253caa570fffe": "Activo",
   "abfca5724188e907": "Trabajando",
   "738ac7479292dfc6": "Pospuestas",
-  "663f4b255cfd45d7": "Finalizadas",
-  "3fa8f2db539948b2": "Cargando",
-  "b655b62eded46c1a": "No se pudieron cargar los hilos anteriores. Reintentar",
   "08ff4b5e32bc46b8": "No hay proyectos que coincidan.",
   "6392f9e0f61ae70c": "Aún no hay proyectos",
   "19df05d390e2c3ae": "Mostrar todos los proyectos",
@@ -8826,6 +8823,17 @@
       }
     ]
   ],
+  "ce0a98405ea7988c": [
+    "Unsettled ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "7863022caf672849": [
     [
       "count",
@@ -8873,6 +8881,17 @@
       {
         "one": ["Se deshizo la resolución de ", ["count"], " hilo"],
         "other": ["Se deshizo la resolución de ", ["count"], " hilos"]
+      }
+    ]
+  ],
+  "2d2fc96a51cba60b": [
+    "Undid unsettle of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
       }
     ]
   ],
@@ -9006,6 +9025,7 @@
   "e0cbb5c79ac6b295": "No se pudo eliminar el worktree",
   "3599d3336a5a308f": "Worktree eliminado, pero falló la actualización del estado de Git",
   "172d26ad9ab3c6e3": ["No se pudo quitar ", ["path"], ". ", ["message"]],
+  "370eb422a810aa78": "Failed to undo unsettle",
   "397b79de870fa784": "Se fijó 1 hilo",
   "f61766fb193b1c87": "No se pudo deshacer el desfijado",
   "94a54b6af4ff09a7": "No se pudo deshacer la resolución",
@@ -9596,6 +9616,7 @@
   ],
   "bb5a5ea74c0d66a4": "Fast y Ultrafast no están disponibles con esta conexión de ChatGPT. Usa un inicio de sesión existente de Codex CLI para las opciones de velocidad que admita tu cuenta.",
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
+  "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
   "5ccdfad88d67abce": "Ruta de navegación del hilo",
   "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
   "8db02b98d4297404": ["Acciones del hilo ", ["title"]],
@@ -9961,6 +9982,9 @@
       }
     ]
   ],
+  "3fbfdc98bcf7e351": "Rename chat",
+  "91476e5113922511": "Chat title",
+  "ab72d114d0d156a9": "Guardar",
   "63f75ec36920cae5": "La API del portapapeles no está disponible al copiar el enlace de invitado.",
   "c7ba48a2a49be332": "No se pudo copiar el enlace de invitado al portapapeles.",
   "8d28dd7db37deb81": "No se pudo crear un enlace de invitado.",
@@ -10358,7 +10382,6 @@
   "83573caaca81c9e4": "Contraer el plan",
   "ab327fb1fdb92a79": "Expandir el plan",
   "0a9329ecdd07ae0d": "Guardando...",
-  "ab72d114d0d156a9": "Guardar",
   "ac670afc4c280e6f": "Descargar como markdown",
   "7b4d16e6e203579d": "Guardar en el espacio de trabajo",
   "2e6574ee1fa81515": "Guardar el plan en el espacio de trabajo",
@@ -15823,6 +15846,7 @@
   "8b3cdd5bc557db66": "Cerrando sesión",
   "5271f62a8c9e39ef": "Cerrar sesión",
   "0e103942c3075828": "Proyecto para las sesiones ACP",
+  "3fa8f2db539948b2": "Cargando",
   "7f6d7b2143902b76": "Listar sesiones",
   "0de5bb0237ad2aac": "Importada",
   "d76b0cdb99764c73": "Importando",
@@ -21915,6 +21939,16 @@
       {
         "=1": "Resuelto,",
         "other": ["Resueltos ", ["count"], ","]
+      }
+    ]
+  ],
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unsettled,",
+        "other": ["Unsettled ", ["count"], ","]
       }
     ]
   ],

@@ -1,0 +1,297 @@
+import "../index.css";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type * as Context from "effect/Context";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import { AppRoot } from "~/AppRoot";
+import "~/components/ChatView";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
+import { getRouter } from "~/router";
+import {
+  CODEX_PROVIDER,
+  ENVIRONMENT_ID,
+  dispatchedCommands,
+  installFakeEnvironment,
+  threadWithHistory,
+  type FakeDriver,
+  rejectPendingCommand,
+  type FakeThread,
+} from "../../test/fakeEnvironment";
+import { render } from "../../test/render";
+
+vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
+  const [actual, { fakeDriver }, Layer] = await Promise.all([
+    importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+    import("../../test/fakeEnvironment"),
+    import("effect/Layer"),
+  ]);
+  return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+});
+
+vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
+  ...(await original()),
+  trackRpcRequestSent: () => {},
+}));
+
+const TITLES = ["Spec do catálogo", "Cronograma web", "Kick-off notas", "Status Preview"];
+const SORT_KEY = "t3code:sidebar:chat-sort";
+const retroThreads = (settledIds: readonly string[] = []): FakeThread[] =>
+  TITLES.map((title, index) => ({
+    ...threadWithHistory(`retro-${index + 1}`, 1),
+    title,
+    ...(settledIds.includes(`retro-${index + 1}`) ? { settled: true as const } : {}),
+  }));
+const keyOf = (threadId: string) => `${ENVIRONMENT_ID}:${threadId}`;
+
+const sortStorage = (): Disposable => ({
+  [Symbol.dispose]: () => localStorage.removeItem(SORT_KEY),
+});
+
+async function mountAt(path: string, members = ["retro-1", "retro-2", "retro-3", "retro-4"]) {
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    sidebarChatGroupsEnabled: true,
+    sidebarChatGroups: [
+      { id: "retro", name: "Retro", collapsed: false, threadKeys: members.map(keyOf) },
+    ],
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1440, 960);
+  const router = getRouter(createMemoryHistory({ initialEntries: [path] }));
+  await router.load();
+  return { router, app: await render(<AppRoot router={router} />, { router: false }) };
+}
+
+const strip = () => page.getByRole("tablist", { name: "Sessions in group Retro" });
+const path = (router: { state: { location: { pathname: string } } }) =>
+  router.state.location.pathname;
+const settleCommands = () =>
+  dispatchedCommands().filter((command) => command.type === "thread.settle");
+
+it("switches sessions from the strip without changing the group or its order", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await expect.element(strip().getByRole("tab")).toHaveLength(4);
+  await userEvent.click(strip().getByRole("tab", { name: "Kick-off notas" }));
+  await vi.waitFor(() => expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-3`));
+  await expect
+    .element(strip().getByRole("tab", { name: "Kick-off notas" }))
+    .toHaveAttribute("aria-selected", "true");
+  const names = strip()
+    .getByRole("tab")
+    .elements()
+    .map((tab) => tab.textContent);
+  expect(names).toEqual(TITLES);
+});
+
+it("settles from the tab: the neighbour on the left opens, the session leaves strip and sidebar, Undo is offered", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-3`);
+  await using _app = app;
+  await userEvent.click(strip().getByRole("button", { name: "Settle chat: Kick-off notas" }));
+  await vi.waitFor(() => expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-2`));
+  await vi.waitFor(() => expect(settleCommands()).toHaveLength(1));
+  expect(settleCommands()[0]).toMatchObject({ threadId: "retro-3" });
+  await expect.element(strip().getByRole("tab")).toHaveLength(3);
+  await vi.waitFor(() =>
+    expect(app.container.querySelector(`[data-sidebar-row="${keyOf("retro-3")}"]`)).toBeNull(),
+  );
+  await expect.element(page.getByText("Settled,")).toBeVisible();
+  expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toContain(keyOf("retro-3"));
+});
+
+it("shows a generic message, not the server's text, when settling from the tab fails", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    holdCommand: (command) => command.type === "thread.settle",
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-3`);
+  await using _app = app;
+  await userEvent.click(strip().getByRole("button", { name: "Settle chat: Kick-off notas" }));
+  await vi.waitFor(() => expect(settleCommands()).toHaveLength(1));
+  await rejectPendingCommand("db host pg-internal-7 refused the connection");
+  await expect.element(page.getByText("Failed to settle thread")).toBeVisible();
+  await expect.element(page.getByText("An error occurred.")).toBeVisible();
+  expect(document.body.textContent).not.toContain("pg-internal-7");
+});
+
+it("closing a tab that is not the open one leaves the open session alone", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await userEvent.click(strip().getByRole("button", { name: "Settle chat: Status Preview" }));
+  await vi.waitFor(() => expect(settleCommands()).toHaveLength(1));
+  await expect.element(strip().getByRole("tab")).toHaveLength(3);
+  expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-1`);
+});
+
+it("hides the strip when one live session is left", async () => {
+  const members = ["retro-1", "retro-2"];
+  using _env = installFakeEnvironment(retroThreads().slice(0, 2), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-2`, members);
+  await using _app = app;
+  await userEvent.click(strip().getByRole("button", { name: "Settle chat: Spec do catálogo" }));
+  await vi.waitFor(() => expect(strip().elements()).toHaveLength(0));
+});
+
+it("shows an open settled session dimmed without a close button, and the sidebar leaves it out", async () => {
+  using _env = installFakeEnvironment(retroThreads(["retro-4"]), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-4`);
+  await using _app = app;
+  await expect.element(strip().getByRole("tab")).toHaveLength(4);
+  await expect
+    .element(strip().getByRole("tab", { name: "Status Preview" }))
+    .toHaveAttribute("aria-selected", "true");
+  expect(page.getByRole("button", { name: "Settle chat: Status Preview" }).elements()).toHaveLength(
+    0,
+  );
+  expect(app.container.querySelector(`[data-sidebar-row="${keyOf("retro-4")}"]`)).toBeNull();
+  expect(app.container.querySelector(`[data-sidebar-row="${keyOf("retro-1")}"]`)).not.toBeNull();
+});
+
+it("keeps the group's order in the strip when the sidebar sorts by most recent, and remembers the sort", async () => {
+  using _sort = sortStorage();
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  expect(app.container.querySelector('[data-sidebar-row="chat-group:retro"]')).not.toBeNull();
+  await userEvent.click(page.getByRole("button", { name: "Sort" }));
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Most recent" }));
+  await vi.waitFor(() =>
+    expect(app.container.querySelector('[data-sidebar-row="chat-group:retro"]')).toBeNull(),
+  );
+  expect(localStorage.getItem(SORT_KEY)).toBe('"recent"');
+  const names = strip()
+    .getByRole("tab")
+    .elements()
+    .map((tab) => tab.textContent);
+  expect(names).toEqual(TITLES);
+  expect(app.container.querySelectorAll("[data-thread-item]").length).toBe(4);
+});
+
+it("comes back in by-group order when the saved sort is invalid", async () => {
+  using _sort = sortStorage();
+  localStorage.setItem(SORT_KEY, '"sideways"');
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  expect(app.container.querySelector('[data-sidebar-row="chat-group:retro"]')).not.toBeNull();
+});
+
+it("does not leave the open session when the group's name is clicked", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-2`);
+  await using _app = app;
+  await userEvent.click(
+    page.elementLocator(app.container.querySelector('[data-sidebar-row="chat-group:retro"]')!),
+  );
+  expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-2`);
+});
+
+it("creates a session inside the group from the strip's plus", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  const stripRoot = app.container.ownerDocument.querySelector<HTMLElement>("[data-group-tabs]")!;
+  await userEvent.click(
+    page.elementLocator(stripRoot).getByRole("button", { name: "New chat in group" }),
+  );
+  await vi.waitFor(() => expect(path(router)).toMatch(/^\/draft\//));
+  await vi.waitFor(() =>
+    expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(5),
+  );
+});
+
+it("shows Settled sessions from the footer, filtered by group, and unsettles a row without leaving the page", async () => {
+  using _env = installFakeEnvironment(retroThreads(["retro-2", "retro-3"]), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await userEvent.click(page.getByRole("button", { name: "Settled sessions" }));
+  await vi.waitFor(() => expect(path(router)).toBe("/settled"));
+  await expect.element(page.getByRole("heading", { name: "Retro · 2" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /Cronograma web/ }).first()).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Unsettle: Cronograma web" }));
+  await vi.waitFor(() =>
+    expect(
+      dispatchedCommands().filter((command) => command.type === "thread.unsettle"),
+    ).toHaveLength(1),
+  );
+  await expect.element(page.getByRole("heading", { name: "Retro · 1" })).toBeVisible();
+  expect(path(router)).toBe("/settled");
+  await expect.element(page.getByText("Unsettled,")).toBeVisible();
+});
+
+it("opens a settled session from its row and shows the empty state when none is settled", async () => {
+  using _env = installFakeEnvironment(retroThreads(["retro-4"]), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt("/settled");
+  await using _app = app;
+  await userEvent.click(page.getByRole("button", { name: "Status Preview" }).first());
+  await vi.waitFor(() => expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-4`));
+});
+
+it("lists nothing and says so when no session is settled", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt("/settled");
+  await using _app = app;
+  await expect.element(page.getByText("No settled sessions")).toBeVisible();
+});
+
+it("pages older settled sessions with Load more", async () => {
+  const older: FakeThread[] = Array.from({ length: 14 }, (_, index) => ({
+    ...threadWithHistory(`old-${String(index).padStart(2, "0")}`, 1),
+    title: `Old ${index}`,
+    settled: true as const,
+  }));
+  using _env = installFakeEnvironment([...retroThreads(), ...older], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt("/settled");
+  await using _app = app;
+  await expect.element(page.getByRole("button", { name: "Load more" })).toBeVisible();
+  const rows = () => app.container.querySelectorAll("[data-settled-open]").length;
+  expect(rows()).toBe(10);
+  await userEvent.click(page.getByRole("button", { name: "Load more" }));
+  await vi.waitFor(() => expect(rows()).toBe(14));
+  expect(page.getByRole("button", { name: "Load more" }).elements()).toHaveLength(0);
+});

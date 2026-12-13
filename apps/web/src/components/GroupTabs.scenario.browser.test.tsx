@@ -88,7 +88,7 @@ it.fails("shows the group's strip, switches, settles from the tab and finds it i
   await expect.element(page.getByText("No settled sessions")).toBeVisible();
 });
 
-it.fails("opens the group's latest session from its name in the sidebar", async () => {
+it("opens the group's latest session from its name in the sidebar", async () => {
   using _env = installFakeEnvironment([...retro, obsidian], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],

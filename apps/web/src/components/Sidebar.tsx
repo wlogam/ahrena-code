@@ -11,7 +11,10 @@ import { ChatStatusTabs, NewChatGroupButton, ChatGroupHeader } from "./sidebar/C
 import {
   chatStatus,
   groupChats,
+  latestChatToOpen,
   moveChatsToGroup,
+  RECENT_CHAT_GROUP_ID,
+  type ChatListSort,
   type ChatStatusFilter,
 } from "../sidebarChatGroups";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -59,12 +62,9 @@ import {
   deriveThreadListShelves,
   partitionThreadList,
   PROJECT_FOLDER_PREVIEW_COUNT,
-  resolveOlderSettledScopes,
   searchThreadList,
-  THREAD_LIST_SETTLED_INITIAL_COUNT,
-  THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
-import { activeThreadSortKey, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+import { activeThreadSortKey } from "@t3tools/client-runtime/state/thread-sort";
 import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
@@ -188,7 +188,6 @@ import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
-import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useThreadSearch } from "../state/queries";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import {
@@ -386,7 +385,8 @@ const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
 const REVEAL_ROW_CLASS_NAME =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
-const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
+const ChatListSortSchema = Schema.Literals(["group", "recent"]);
+const CHAT_SORT_KEY = "t3code:sidebar:chat-sort";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 
@@ -429,18 +429,6 @@ function threadShellKey(thread: Pick<SidebarThreadSummary, "environmentId" | "id
 }
 
 const NO_DRAGGED_ORDER: readonly string[] = [];
-function resolveDraggedSettledOrder(
-  drag: { readonly activeKey: string; readonly occurredAt: string },
-  threadByKey: ReadonlyMap<string, EnvironmentThreadShell>,
-  settledThreads: readonly EnvironmentThreadShell[],
-) {
-  const thread = threadByKey.get(drag.activeKey);
-  if (thread === undefined) return NO_DRAGGED_ORDER;
-  return sortSettledThreads([
-    ...settledThreads.filter((candidate) => threadShellKey(candidate) !== drag.activeKey),
-    applySidebarThreadDrop(thread, "settled", drag.occurredAt),
-  ]).map(threadShellKey);
-}
 
 function routeThreadOnly(
   threads: readonly EnvironmentThreadShell[],
@@ -455,7 +443,7 @@ function routeThreadOnly(
 function useSidebarThreads(input: {
   readonly agentFilters: AgentFilterState;
   readonly chatStatusFilter: ChatStatusFilter;
-  readonly projectScopeKey: string | null;
+  readonly chatSort: ChatListSort;
   readonly scopedProjectKeys: ReadonlySet<string> | null;
   readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
@@ -470,7 +458,6 @@ function useSidebarThreads(input: {
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
 }) {
   const {
-    projectScopeKey,
     scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds,
@@ -498,11 +485,6 @@ function useSidebarThreads(input: {
   const nowMinute = useNowMinute();
   // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
   const snoozeWakeClock = useSnoozeWakeClock(threads);
-  const [settledShelfExpanded, setSettledShelfExpanded] = useLocalStorage(
-    SETTLED_SHELF_EXPANDED_KEY,
-    false,
-    Schema.Boolean,
-  );
   const [snoozedShelfExpanded, setSnoozedShelfExpanded] = useLocalStorage(
     SNOOZED_SHELF_EXPANDED_KEY,
     false,
@@ -517,17 +499,6 @@ function useSidebarThreads(input: {
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const [settledTail, setSettledTail] = useState({
-    scopeKey: projectScopeKey,
-    count: THREAD_LIST_SETTLED_INITIAL_COUNT,
-  });
-  if (settledTail.scopeKey !== projectScopeKey) {
-    setSettledTail({ scopeKey: projectScopeKey, count: THREAD_LIST_SETTLED_INITIAL_COUNT });
-  }
-  const settledVisibleCount =
-    settledTail.scopeKey === projectScopeKey
-      ? settledTail.count
-      : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
   const agentFiltering = hasAgentFilters(input.agentFilters);
   const matchesAgent = (thread: EnvironmentThreadShell) =>
@@ -549,36 +520,17 @@ function useSidebarThreads(input: {
 
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
     partition;
-  // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
-  const olderSettledShelf = useOlderSettledShelf({
-    scopes: resolveOlderSettledScopes({
-      environmentIds: [...serverConfigs.keys()],
-      scopedProjectKeys,
-    }),
-    expanded: chatGroupsEnabled || settledShelfExpanded,
-    visibleCount: settledVisibleCount,
-  });
-  const shelves = deriveThreadListShelves({
+  const { visibleSnoozedThreads, visibleWorkingThreads } = deriveThreadListShelves({
     workingThreads,
     snoozedThreads,
-    settledThreads,
+    settledThreads: EMPTY_THREADS,
     workingShelfExpanded: chatGroupsEnabled || workingShelfExpanded,
     snoozedShelfExpanded: chatGroupsEnabled || snoozedShelfExpanded,
-    settledShelfExpanded: chatGroupsEnabled || settledShelfExpanded,
+    settledShelfExpanded: false,
     workingRouteThreadKey: routeRowThreadKey,
     parkedRouteThreadKey: shelfRouteThreadKey,
-    settledLimit: settledVisibleCount,
-    isListedSettled: olderSettledShelf.isListed,
-    unloadedSettledCount: olderSettledShelf.unloadedCount(partition.visibleThreads),
+    settledLimit: 0,
   });
-  useOlderSettledShelfGrowth(olderSettledShelf, shelves.listedSettledThreads);
-  const {
-    settledCount,
-    hiddenSettledCount,
-    renderedSettledThreads,
-    visibleSnoozedThreads,
-    visibleWorkingThreads,
-  } = shelves;
   const projectFolders =
     folderGroups === null
       ? null
@@ -613,7 +565,6 @@ function useSidebarThreads(input: {
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
-    ...renderedSettledThreads,
   ];
   const chatGroupsNow = `${nowMinute}:00.000Z`;
   const unfilteredChatOrganization = chatGroupsEnabled
@@ -625,6 +576,7 @@ function useSidebarThreads(input: {
         ungroupedCollapsed,
         pinnedCollapsed,
         pinnedGroupIds,
+        { sort: input.chatSort },
       )
     : null;
   const chatOrganization = agentFiltering
@@ -659,17 +611,6 @@ function useSidebarThreads(input: {
       ...snoozedThreads,
       ...settledThreads,
     ],
-    settledVisibleCount,
-    settledCount,
-    olderSettledShelf,
-    hiddenSettledCount,
-    showMoreSettled: () =>
-      setSettledTail((current) => ({
-        scopeKey: current.scopeKey,
-        count: current.count + THREAD_LIST_SETTLED_PAGE_COUNT,
-      })),
-    settledShelfExpanded,
-    toggleSettledShelf: () => setSettledShelfExpanded((value) => !value),
     snoozedShelfExpanded,
     toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
@@ -685,7 +626,6 @@ function useSidebarThreads(input: {
         if (!next.delete(projectKey)) next.add(projectKey);
         return next;
       }),
-    renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
@@ -1077,6 +1017,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const chatGroups = useClientSettings((settings) => settings.sidebarChatGroups);
   const pinnedGroupIds = useClientSettings((settings) => settings.sidebarPinnedGroupIds);
   const [chatStatusFilter, setChatStatusFilter] = useState<ChatStatusFilter>("all");
+  const [chatSort, setChatSort] = useLocalStorage<ChatListSort, ChatListSort>(
+    CHAT_SORT_KEY,
+    "group",
+    ChatListSortSchema,
+  );
   const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
@@ -1266,7 +1211,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : undefined,
   });
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
-  const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
   const toggleProjectScopeKey = (key: string) =>
     setProjectScopeKeys(
       projectScopeKeys.includes(key)
@@ -1436,13 +1380,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledThreads,
     snoozeNow,
     searchableThreads,
-    settledVisibleCount,
-    settledCount,
-    olderSettledShelf,
-    hiddenSettledCount,
-    showMoreSettled,
-    settledShelfExpanded,
-    toggleSettledShelf,
     snoozedShelfExpanded,
     toggleSnoozedShelf,
     workingShelfExpanded,
@@ -1453,7 +1390,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
-    renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys,
@@ -1468,7 +1404,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarThreads({
     agentFilters: effectiveAgentFilters,
     chatStatusFilter,
-    projectScopeKey,
+    chatSort,
     scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds,
@@ -1584,6 +1520,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           false,
           false,
           pinnedGroupIds,
+          { includeSettled: true },
         )
           .map((entry) => ({
             ...entry,
@@ -1658,6 +1595,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ...(state ? { state } : {}),
     });
   };
+
+  const openLatestChat = (members: readonly EnvironmentThreadShell[]) => {
+    const target = latestChatToOpen(members, routeThreadKey);
+    if (target) void navigateToThread(scopeThreadRef(target.environmentId, target.id));
+  };
+  const openLatestInFolder = (group: SidebarProjectSnapshot) => {
+    const folder = projectFolders?.find(
+      (candidate) => candidate.group.projectKey === group.projectKey,
+    );
+    if (folder) openLatestChat([...folder.threads, ...folder.hiddenThreads]);
+  };
+  const groupLabelByKey =
+    chatGroupsEnabled && chatSort === "recent" && !isSearchingThreads
+      ? new Map(chatGroups.flatMap((group) => group.threadKeys.map((key) => [key, group.name])))
+      : null;
 
   const handleThreadFileDrop = async (threadRef: ScopedThreadRef, files: File[]) => {
     const landedBefore =
@@ -2222,7 +2174,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     !hasProjectFolders &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
-    (settledCount === 0 || scopedProjectGroups.length > 0);
+    (settledThreads.length === 0 || scopedProjectGroups.length > 0);
   const showEmptyState = useComposerDraftStore(
     (store) =>
       canShowEmptyState &&
@@ -2260,8 +2212,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       pinnedThreads.length +
         activeThreads.length +
         workingThreads.length +
-        snoozedThreads.length +
-        settledCount ===
+        snoozedThreads.length ===
         0
     ) {
       return [];
@@ -2281,10 +2232,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
     }
-    items.push({ kind: "marker", marker: "settled-header" });
-    const settledRows = rowsOf(renderedSettledThreads, "settled");
-    items.push({ kind: "marker", marker: "settled-placeholder" });
-    items.push(...settledRows);
     return items;
   })();
   // Preserve the list while streamed updates leave order unchanged to retain row memoization.
@@ -2323,12 +2270,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
-  const shelfLayoutKey = [
-    workingShelfExpanded,
-    snoozedShelfExpanded,
-    settledShelfExpanded,
-    showEmptyState,
-  ].join(":");
+  const shelfLayoutKey = [workingShelfExpanded, snoozedShelfExpanded, showEmptyState].join(":");
   const previousShelfLayoutKeyRef = useRef(shelfLayoutKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records moved rows and updates list motion after each layout-affecting commit
   useLayoutEffect(() => {
@@ -2351,17 +2293,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     );
   };
   const sortableIds = sidebarListItems.map(sidebarListItemId);
-  // Keep non-drag orders constant to preserve sorting strategy and row identity during streaming.
-  const draggedSettledOrder =
-    dragState === null
-      ? NO_DRAGGED_ORDER
-      : resolveDraggedSettledOrder(dragState, threadByKey, settledThreads);
   const sidebarSortingStrategy = createSidebarSortingStrategy({
     items: sidebarListItems,
     enabled: !isContextDrag && !chatGroupsEnabled,
-    settledOrder: draggedSettledOrder,
-    settledExpanded: settledShelfExpanded,
-    settledVisibleCount,
+    settledOrder: NO_DRAGGED_ORDER,
+    settledExpanded: false,
     routeThreadKey: routeRowThreadKey,
     snoozedThreadCount: snoozedThreads.length,
   });
@@ -3718,8 +3654,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   value={chatStatusFilter}
                   onChange={setChatStatusFilter}
                   threads={organizationThreads}
-                  settledCount={settledCount}
                   now={chatGroupsNow}
+                  sort={chatSort}
+                  onSortChange={setChatSort}
                 />
                 <NewChatGroupButton />
               </>
@@ -3832,7 +3769,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ) : scopedProjectGroups.length > 0 ? (
                 <>
                   <span>
-                    {settledCount > 0
+                    {settledThreads.length > 0
                       ? scopedProjectGroups.length > 1
                         ? gt`No active threads in these projects`
                         : gt`No active threads in ${{ project: scopedProjectGroups[0]!.displayName }}`
@@ -3913,11 +3850,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           sortableDisabled={
                             renamingThreadKey === threadKey ||
                             (!chatGroupsEnabled && !draggableThreadKeys.has(threadKey)) ||
+                            groupLabelByKey !== null ||
                             optimisticDrop !== null
                           }
                           thread={thread}
                           variant={rowVariant}
                           organizationStatus={chatGroupsEnabled}
+                          groupLabel={groupLabelByKey?.get(threadKey) ?? null}
                           search={
                             isSearchingThreads
                               ? {
@@ -4042,46 +3981,48 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (isSearchingThreads) items.length = 0;
                       for (const entry of visibleChatOrganization) {
                         const expanded = !entry.group.collapsed;
-                        items.push(
-                          <ChatGroupHeader
-                            key={`chat-group:${entry.group.id}`}
-                            group={entry.group}
-                            members={entry.members}
-                            expanded={expanded}
-                            now={chatGroupsNow}
-                            onOpenLatest={() => undefined}
-                            projects={projects
-                              .filter((project) => !project.archivedAt)
-                              .map((project) => ({
-                                ref: scopeProjectRef(project.environmentId, project.id),
-                                label: project.title,
-                              }))}
-                            onNewThread={(project) => {
-                              void handleNewThread(project).then((opened) => {
-                                if (opened)
-                                  return persistClientSettingsUpdate((current) => ({
-                                    ...current,
-                                    sidebarChatGroups: moveChatsToGroup(
-                                      current.sidebarChatGroups,
-                                      [
-                                        scopedThreadKey(
-                                          scopeThreadRef(project.environmentId, opened.threadId),
-                                        ),
-                                      ],
-                                      entry.group.id || null,
-                                    ),
-                                  }));
-                              });
-                            }}
-                          />,
-                        );
+                        const sortedAsOneList = entry.group.id === RECENT_CHAT_GROUP_ID;
+                        if (!sortedAsOneList)
+                          items.push(
+                            <ChatGroupHeader
+                              key={`chat-group:${entry.group.id}`}
+                              group={entry.group}
+                              members={entry.members}
+                              expanded={expanded}
+                              now={chatGroupsNow}
+                              onOpenLatest={() => openLatestChat(entry.members)}
+                              projects={projects
+                                .filter((project) => !project.archivedAt)
+                                .map((project) => ({
+                                  ref: scopeProjectRef(project.environmentId, project.id),
+                                  label: project.title,
+                                }))}
+                              onNewThread={(project) => {
+                                void handleNewThread(project).then((opened) => {
+                                  if (opened)
+                                    return persistClientSettingsUpdate((current) => ({
+                                      ...current,
+                                      sidebarChatGroups: moveChatsToGroup(
+                                        current.sidebarChatGroups,
+                                        [
+                                          scopedThreadKey(
+                                            scopeThreadRef(project.environmentId, opened.threadId),
+                                          ),
+                                        ],
+                                        entry.group.id || null,
+                                      ),
+                                    }));
+                                });
+                              }}
+                            />,
+                          );
                         if (expanded)
                           for (const thread of entry.threads)
                             items.push(
                               renderThreadRow(
                                 thread,
                                 sectionByThreadKey.get(threadShellKey(thread)) ?? "active",
-                                `chat-group:${entry.group.id}`,
+                                sortedAsOneList ? undefined : `chat-group:${entry.group.id}`,
                               ),
                             );
                       }
@@ -4116,7 +4057,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               collapsed={folder.collapsed}
                               hiddenThreads={folder.hiddenThreads}
                               onToggle={toggleProjectFolder}
-                              onOpenLatest={() => undefined}
+                              onOpenLatest={openLatestInFolder}
                               onNewThread={startThreadInProjectFolder}
                               onContextMenu={handleProjectFolderContextMenu}
                             />,
@@ -4230,87 +4171,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           break;
-                        case "settled-header":
-                          items.push(
-                            <SidebarSectionHeader
-                              key="settled-shelf-header"
-                              marker="settled-header"
-                              className={cn(
-                                workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
-                              )}
-                              label={gt({ context: "sidebar section" })`Settled`}
-                              count={settledCount}
-                              dragging={from !== null}
-                              isDropTarget={dragTargetSection === "settled"}
-                              toggle={{
-                                expanded: settledShelfExpanded,
-                                onToggle: toggleSettledShelf,
-                              }}
-                            />,
-                          );
-                          break;
-                        case "settled-placeholder":
-                          items.push(
-                            <SidebarSectionPlaceholder
-                              key="settled-placeholder"
-                              marker="settled-placeholder"
-                              label={gt({ context: "sidebar section" })`Settled`}
-                              showHint={
-                                from !== null &&
-                                (renderedSettledThreads.length === 0 ||
-                                  (from === "settled" &&
-                                    renderedSettledThreads.length === 1 &&
-                                    dragTargetSection !== null &&
-                                    dragTargetSection !== "settled"))
-                              }
-                              isDropTarget={dragTargetSection === "settled"}
-                            />,
-                          );
-                          break;
                       }
                     }
                     return items;
                   })()}
-                  {!isSearchingThreads &&
-                  (chatGroupsEnabled
-                    ? chatStatusFilter === "all" || chatStatusFilter === "settled"
-                    : settledShelfExpanded) &&
-                  hiddenSettledCount > 0 ? (
-                    <li className="list-none">
-                      <button
-                        type="button"
-                        data-sidebar-row="settled:more"
-                        data-sidebar-parent="shelf:settled"
-                        aria-disabled={olderSettledShelf.loading}
-                        onClick={() => {
-                          if (olderSettledShelf.loading) return;
-                          olderSettledShelf.retry();
-                          // A failed page was already counted when it was first asked for.
-                          if (!olderSettledShelf.failed) showMoreSettled();
-                        }}
-                        className={REVEAL_ROW_CLASS_NAME}
-                      >
-                        {/* Plus means "add", so revealing more uses a chevron. */}
-                        <ChevronDownIcon aria-hidden className="size-4 shrink-0" />
-                        {olderSettledShelf.loading
-                          ? gt`Loading`
-                          : olderSettledShelf.failed
-                            ? gt`Could not load older threads. Retry`
-                            : gt`${plural(
-                                {
-                                  count: Math.min(
-                                    hiddenSettledCount,
-                                    THREAD_LIST_SETTLED_PAGE_COUNT,
-                                  ),
-                                },
-                                {
-                                  one: part`Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more`,
-                                  other: part`Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more`,
-                                },
-                              )}`}
-                      </button>
-                    </li>
-                  ) : null}
                 </ul>
               </SortableContext>
             </DndContext>

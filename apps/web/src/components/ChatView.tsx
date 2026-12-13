@@ -351,6 +351,7 @@ import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
+import { ChatGroupTabs } from "./chat/ChatGroupTabs";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -3911,6 +3912,13 @@ export default function ChatView(props: ChatViewProps) {
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
             />
           </header>
+        )}
+        {embedded ? null : (
+          <ChatGroupTabs
+            environmentId={activeThread.environmentId}
+            threadId={activeThread.id}
+            title={activeThread.title}
+          />
         )}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
