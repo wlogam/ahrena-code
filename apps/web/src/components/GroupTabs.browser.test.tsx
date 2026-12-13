@@ -223,3 +223,32 @@ it("becomes a selector under 640px that flags another session needing an answer"
   await userEvent.click(page.getByRole("menuitem", { name: /Status Preview/ }));
   expect(handlers.onSelect).toHaveBeenCalledWith("d");
 });
+
+it("settles, discards, unsettles and opens the actions menu from the narrow selector", async () => {
+  await page.viewport(600, 800);
+  const { props, handlers } = setup({
+    tabs: [
+      ...TABS,
+      { id: "r", title: "Rascunho", draft: true },
+      { id: "s", title: "Encerrada", settled: true },
+    ],
+  });
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER);
+  const open = async () =>
+    userEvent.click(page.getByRole("button", { name: /Retro · Spec do catálogo/ }));
+  await open();
+  await userEvent.click(page.getByRole("button", { name: "Settle chat: Status Preview" }));
+  expect(handlers.onSettle).toHaveBeenCalledWith("d");
+  await open();
+  await userEvent.click(page.getByRole("button", { name: "Discard draft: Rascunho" }));
+  expect(handlers.onDiscard).toHaveBeenCalledWith("r");
+  await open();
+  await userEvent.click(page.getByRole("button", { name: "Unsettle chat: Encerrada" }));
+  expect(handlers.onUnsettle).toHaveBeenCalledWith("s");
+  await open();
+  await userEvent.click(page.getByRole("menuitem", { name: /Kick-off notas/ }), {
+    button: "right",
+  });
+  await userEvent.click(page.getByRole("menuitem", { name: "Rename" }));
+  expect(handlers.onRename).toHaveBeenCalledWith("c");
+});

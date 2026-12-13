@@ -277,17 +277,76 @@ function MoreTabsMenu(props: { cutTabs: readonly GroupTabItem[]; onSelect: (id: 
   );
 }
 
-function NarrowSelector(props: Pick<GroupTabsProps, "label" | "tabs" | "activeId" | "onSelect">) {
+function NarrowTabAction(props: {
+  tab: GroupTabItem;
+  onSettle: (id: string) => void;
+  onUnsettle: (id: string) => void;
+  onDiscard: (id: string) => void;
+  onDone: () => void;
+}) {
+  const gt = useGT();
+  const { tab } = props;
+  const act = (action: (id: string) => void) => () => {
+    props.onDone();
+    action(tab.id);
+  };
+  if (tab.settled) {
+    return (
+      <Button
+        variant="ghost"
+        size="xs"
+        aria-label={gt`Unsettle chat: ${{ title: tab.title }}`}
+        onClick={act(props.onUnsettle)}
+      >
+        {gt({ context: "group tab menu: undo ending a session" })`Unsettle`}
+      </Button>
+    );
+  }
+  if (tab.archived || tab.settling) return null;
+  return tab.draft ? (
+    <Button
+      variant="ghost"
+      size="xs"
+      aria-label={gt`Discard draft: ${{ title: tab.title }}`}
+      onClick={act(props.onDiscard)}
+    >
+      {gt`Discard`}
+    </Button>
+  ) : (
+    <Button
+      variant="ghost"
+      size="xs"
+      aria-label={gt`Settle chat: ${{ title: tab.title }}`}
+      onClick={act(props.onSettle)}
+    >
+      {gt({ context: "group tab menu: end a session" })`Settle`}
+    </Button>
+  );
+}
+
+function NarrowSelector(
+  props: Pick<
+    GroupTabsProps,
+    "label" | "tabs" | "activeId" | "onSelect" | "onSettle" | "onUnsettle" | "onDiscard"
+  > & { onOpenMenu: (target: TabMenuTarget) => void },
+) {
   const gt = useGT();
   const { label, tabs, activeId } = props;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   const active = tabs.find((tab) => tab.id === activeId);
   const otherNeedsAttention = tabs.some((tab) => tab.id !== activeId && tab.attention);
   const count = tabs.length;
   return (
-    <Menu>
+    <Menu open={open} onOpenChange={setOpen}>
       <MenuTrigger
         render={
-          <Button variant="ghost" size="xs" className="min-w-0 flex-1 justify-start sm:hidden" />
+          <Button
+            ref={triggerRef}
+            variant="ghost"
+            size="xs"
+            className="min-w-0 flex-1 justify-start sm:hidden"
+          />
         }
       >
         <span className="truncate">
@@ -310,12 +369,30 @@ function NarrowSelector(props: Pick<GroupTabsProps, "label" | "tabs" | "activeId
             )}`}
           </MenuGroupLabel>
           {tabs.map((tab) => (
-            <MenuItem key={tab.id} onClick={() => props.onSelect(tab.id)}>
-              <CheckIcon className={cn(tab.id !== activeId && "invisible")} />
-              <StatusMarks tab={tab} part="before" />
-              {tab.title}
-              <StatusMarks tab={tab} part="after" />
-            </MenuItem>
+            <div
+              key={tab.id}
+              className="flex items-center"
+              onContextMenu={(event) => {
+                event.preventDefault();
+                if (!triggerRef.current) return;
+                setOpen(false);
+                props.onOpenMenu({ id: tab.id, anchor: triggerRef.current });
+              }}
+            >
+              <MenuItem className="min-w-0 flex-1" onClick={() => props.onSelect(tab.id)}>
+                <CheckIcon className={cn(tab.id !== activeId && "invisible")} />
+                <StatusMarks tab={tab} part="before" />
+                {tab.title}
+                <StatusMarks tab={tab} part="after" />
+              </MenuItem>
+              <NarrowTabAction
+                tab={tab}
+                onSettle={props.onSettle}
+                onUnsettle={props.onUnsettle}
+                onDiscard={props.onDiscard}
+                onDone={() => setOpen(false)}
+              />
+            </div>
           ))}
         </MenuGroup>
       </MenuPopup>
@@ -387,6 +464,10 @@ function GroupTabStrip(props: GroupTabsProps) {
         tabs={props.tabs}
         activeId={props.activeId}
         onSelect={props.onSelect}
+        onSettle={props.onSettle}
+        onUnsettle={props.onUnsettle}
+        onDiscard={props.onDiscard}
+        onOpenMenu={setMenuTarget}
       />
       <div className="hidden min-w-0 flex-1 items-center gap-1 sm:flex">
         <Button

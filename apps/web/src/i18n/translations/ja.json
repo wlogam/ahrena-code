@@ -7035,6 +7035,10 @@
       }
     ]
   ],
+  "3f812777d44eab5e": ["Unsettle chat: ", ["title"]],
+  "c0fdec02e3c4dd8b": "Unsettle",
+  "8da2cb2319c96a81": "Discard",
+  "3bab8cca7f5d8f73": "Settle",
   "d1fd8d94bcd1e5e3": [
     [
       "count",
@@ -7045,8 +7049,6 @@
       }
     ]
   ],
-  "c0fdec02e3c4dd8b": "Unsettle",
-  "3bab8cca7f5d8f73": "Settle",
   "3da73251e71a30f9": "アーカイブ",
   "c8f1a564df775b96": "名前を変更",
   "be0fe248b7107c31": "Move to another group",

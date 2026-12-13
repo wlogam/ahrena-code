@@ -7388,6 +7388,10 @@
       }
     ]
   ],
+  "3f812777d44eab5e": ["Desfazer encerramento do chat: ", ["title"]],
+  "c0fdec02e3c4dd8b": "Desfazer encerramento",
+  "8da2cb2319c96a81": "Descartar",
+  "3bab8cca7f5d8f73": "Encerrar",
   "d1fd8d94bcd1e5e3": [
     [
       "count",
@@ -7398,8 +7402,6 @@
       }
     ]
   ],
-  "c0fdec02e3c4dd8b": "Desfazer encerramento",
-  "3bab8cca7f5d8f73": "Encerrar",
   "3da73251e71a30f9": "Arquivar",
   "c8f1a564df775b96": "Renomear",
   "be0fe248b7107c31": "Mover para outro grupo",

@@ -112,8 +112,7 @@ export function ChatStatusTabs(props: {
   ).length;
   const countFor = (key: ChatStatusFilter) =>
     props.threads.filter((thread) => key === "all" || chatStatus(thread, props.now) === key)
-      .length +
-    (key === "all" || key === "settled" ? Math.max(0, props.settledCount - loadedSettled) : 0);
+      .length + (key === "all" ? Math.max(0, props.settledCount - loadedSettled) : 0);
   return (
     <div className="mx-2 mb-2 pt-2">
       <div className="flex min-w-0 items-center gap-1">

@@ -64,7 +64,7 @@ export function installSidebarTree(root: HTMLElement) {
       rows.find((row) => row.dataset.sidebarRow === focusedId) ??
       rows.find((row) => row.dataset.sidebarRow === focusedParent) ??
       rows[Math.min(Math.max(focusedIndex, 0), rows.length - 1)];
-    // A settled row moves to the bottom shelf; scrolling after it fights the route reveal.
+    // A settled row leaves the list; scrolling after it fights the route reveal.
     target?.focus({ preventScroll: true });
   };
 

@@ -11,7 +11,9 @@ export type SettledSessionsView = "group" | "recent";
 export interface SettledSessionRow {
   readonly id: string;
   readonly title: string;
-  /** Null for a session outside every group. */
+  /** Null for a session outside every group; the section key, so two groups may share a name. */
+  readonly groupId: string | null;
+  /** Display only. */
   readonly groupLabel: string | null;
   readonly settledAt: string;
   readonly unsettling?: boolean;
@@ -51,12 +53,17 @@ function sectionsOf(
 ): readonly RowSection[] {
   const sorted = rows.toSorted(bySettledAtDesc);
   if (view === "recent") return [{ key: "all", label: null, rows: sorted }];
-  const sections = new Map<string, SettledSessionRow[]>();
+  const sections = new Map<string, RowSection>();
   for (const row of sorted) {
-    const label = row.groupLabel ?? ungrouped;
-    sections.set(label, [...(sections.get(label) ?? []), row]);
+    const key = row.groupId ?? "";
+    const section = sections.get(key);
+    sections.set(key, {
+      key,
+      label: section?.label ?? row.groupLabel ?? ungrouped,
+      rows: [...(section?.rows ?? []), row],
+    });
   }
-  return [...sections].map(([label, members]) => ({ key: label, label, rows: members }));
+  return [...sections.values()];
 }
 
 function ViewSwitch(props: {

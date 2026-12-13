@@ -13,10 +13,28 @@ const NOW = Date.parse("2026-12-13T12:00:00.000Z");
 const hoursAgo = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
 
 const ROWS: readonly SettledSessionRow[] = [
-  { id: "r1", title: "Contrato v1", groupLabel: "Retro", settledAt: hoursAgo(24) },
-  { id: "m1", title: "Touch ID sudo", groupLabel: "Mac", settledAt: hoursAgo(72) },
-  { id: "r2", title: "Cronograma web", groupLabel: "Retro", settledAt: hoursAgo(2) },
-  { id: "u1", title: "Teste rápido", groupLabel: null, settledAt: hoursAgo(5) },
+  {
+    id: "r1",
+    title: "Contrato v1",
+    groupId: "g-retro",
+    groupLabel: "Retro",
+    settledAt: hoursAgo(24),
+  },
+  {
+    id: "m1",
+    title: "Touch ID sudo",
+    groupId: "g-mac",
+    groupLabel: "Mac",
+    settledAt: hoursAgo(72),
+  },
+  {
+    id: "r2",
+    title: "Cronograma web",
+    groupId: "g-retro",
+    groupLabel: "Retro",
+    settledAt: hoursAgo(2),
+  },
+  { id: "u1", title: "Teste rápido", groupId: null, groupLabel: null, settledAt: hoursAgo(5) },
 ];
 
 function setup(overrides: Partial<SettledSessionsPageProps> = {}) {
@@ -61,6 +79,18 @@ it("groups the settled sessions, most recently settled first inside each group",
     "Touch ID sudo",
   ]);
   await expect.element(page.getByText("2h ago")).toBeVisible();
+});
+
+it("keeps two groups with the same name apart, by id", async () => {
+  const { props } = setup({
+    rows: [
+      { id: "a", title: "Primeira", groupId: "g1", groupLabel: "Retro", settledAt: hoursAgo(1) },
+      { id: "b", title: "Segunda", groupId: "g2", groupLabel: "Retro", settledAt: hoursAgo(2) },
+    ],
+  });
+  await using screen = await render(<SettledSessionsPage {...props} />, NO_ROUTER);
+  await expect.element(page.getByRole("heading", { name: "Retro · 1" })).toHaveLength(2);
+  expect(titlesInOrder(screen.container)).toEqual(["Primeira", "Segunda"]);
 });
 
 it("lists one flat list by settledAt, with the group as a label, and switches view without loading", async () => {
