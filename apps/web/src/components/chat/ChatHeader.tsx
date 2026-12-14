@@ -178,6 +178,7 @@ export const ChatHeader = memo(function ChatHeader({
   ]);
   const renameCommittedRef = useRef(false);
   const titleButtonRef = useRef<HTMLButtonElement>(null);
+  const threadActionsRef = useRef<HTMLButtonElement>(null);
   const startRename = () => {
     if (
       !isServerThread ||
@@ -193,7 +194,7 @@ export const ChatHeader = memo(function ChatHeader({
   };
   const closeRename = () => {
     flushSync(() => setRenaming(null));
-    titleButtonRef.current?.focus({ preventScroll: true });
+    (titleButtonRef.current ?? threadActionsRef.current)?.focus({ preventScroll: true });
   };
   const commitRename = (title: string) => {
     setRenaming(null);
@@ -359,6 +360,7 @@ export const ChatHeader = memo(function ChatHeader({
     <SharedTooltipTrigger
       render={
         <button
+          ref={threadActionsRef}
           type="button"
           aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
           aria-haspopup="menu"
