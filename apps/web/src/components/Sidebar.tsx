@@ -246,6 +246,7 @@ import {
   threadShortcutContext,
   useThreadJumpHintsVisible,
   type SidebarListItem,
+  type SidebarListSection,
   type SidebarSection,
 } from "./Sidebar.logic";
 import {
@@ -395,7 +396,7 @@ const inboxReturns = createInboxReturnTracker();
 type SidebarOptimisticDrop = {
   readonly key: string;
   readonly sourceSection: SidebarSection;
-  readonly section: "pinned" | "active" | "settled";
+  readonly section: "pinned" | "active";
   readonly occurredAt: string;
   readonly clearsSnooze: boolean;
   readonly order: readonly string[] | null;
@@ -427,8 +428,6 @@ function scrollSidebarToTop(content: HTMLElement | null) {
 function threadShellKey(thread: Pick<SidebarThreadSummary, "environmentId" | "id">): string {
   return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 }
-
-const NO_DRAGGED_ORDER: readonly string[] = [];
 
 function routeThreadOnly(
   threads: readonly EnvironmentThreadShell[],
@@ -588,13 +587,12 @@ function useSidebarThreads(input: {
   const orderedThreads = chatOrganization
     ? chatOrganization.flatMap((entry) => (!entry.group.collapsed ? entry.threads : []))
     : ungroupedOrder;
-  const sectionByThreadKey = new Map<string, SidebarSection>();
+  const sectionByThreadKey = new Map<string, SidebarListSection>();
   for (const [list, section] of [
     [pinnedThreads, "pinned"],
     [activeThreads, "active"],
     [workingThreads, "working"],
     [snoozedThreads, "snoozed"],
-    [settledThreads, "settled"],
   ] as const) {
     for (const thread of list) sectionByThreadKey.set(threadShellKey(thread), section);
   }
@@ -691,11 +689,9 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             const section: SidebarSection =
               optimisticDrop.section === "pinned"
                 ? "pinned"
-                : optimisticDrop.section === "settled"
-                  ? "settled"
-                  : workingShelfEnabled && isThreadWorking(projected)
-                    ? "working"
-                    : "active";
+                : workingShelfEnabled && isThreadWorking(projected)
+                  ? "working"
+                  : "active";
             return {
               section,
               thread: optimisticDrop.clearsSnooze
@@ -1100,10 +1096,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const shiftGuardRef = useRef<ReturnType<typeof createSidebarShiftGuard> | null>(null);
   const [dragState, setDragState] = useState<{
     readonly activeKey: string;
-    readonly activeSection: SidebarSection;
+    readonly activeSection: SidebarListSection;
     readonly occurredAt: string;
     readonly activationY: number | null;
-    readonly targetSection: SidebarSection | null;
+    readonly targetSection: SidebarListSection | null;
     readonly contextDrag: boolean;
   } | null>(null);
   const dragSensorRef = useRef<SidebarPointerSensor | null>(null);
@@ -2190,7 +2186,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
     const rowsOf = (
       list: readonly EnvironmentThreadShell[],
-      section: SidebarSection,
+      section: SidebarListSection,
     ): SidebarListItem[] =>
       list.map((thread) => {
         const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
@@ -2296,9 +2292,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sidebarSortingStrategy = createSidebarSortingStrategy({
     items: sidebarListItems,
     enabled: !isContextDrag && !chatGroupsEnabled,
-    settledOrder: NO_DRAGGED_ORDER,
-    settledExpanded: false,
-    routeThreadKey: routeRowThreadKey,
     snoozedThreadCount: snoozedThreads.length,
   });
   const operableEnvironments = useEnvironmentsWithScope(
@@ -2329,8 +2322,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             activeKey: draggedThreadKey,
             activeSection: draggedFromSection,
             activePinned: source.pinnedAt != null,
-            activeSettled: source.settledOverride === "settled",
-            supportsSettlement: serverConfigs.has(source.environmentId),
             target,
             pinnedOrder: pinnedKeys,
             pinnedKeysById,
@@ -2379,8 +2370,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeKey,
       activeSection,
       activePinned: activeThread.pinnedAt != null,
-      activeSettled: activeThread.settledOverride === "settled",
-      supportsSettlement: serverConfigs.has(activeThread.environmentId),
       target,
       pinnedOrder: pinnedKeys,
       pinnedKeysById,
@@ -2389,7 +2378,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeKeysById,
     });
     if (plan.kind === "none") return;
-    if (plan.kind === "settle" && settlingThreadKeysRef.current.has(activeKey)) return;
     const assignments =
       plan.kind === "pin"
         ? [
@@ -2413,11 +2401,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       sourceSection: activeSection,
       section: target.section,
       occurredAt: new Date().toISOString(),
-      clearsSnooze:
-        plan.kind === "pin" ||
-        plan.kind === "settle" ||
-        (plan.kind === "move-active" && plan.unsnooze),
-      order: plan.kind === "settle" ? null : plan.order,
+      clearsSnooze: plan.kind === "pin" || (plan.kind === "move-active" && plan.unsnooze),
+      order: plan.order,
       // Stored keys, not sort keys: an unpinned row gaining its implied key is not a foreign write.
       keysAtDrop:
         target.section === "active"
@@ -2447,34 +2432,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return false;
       };
       switch (plan.kind) {
-        case "settle": {
-          settlingThreadKeysRef.current.add(activeKey);
-          const navigateAfterSettle = planForwardNavigation(activeKey);
-          if (navigateAfterSettle) departRouteThread(activeKey);
-          const settled = await run(settleThread(threadRef), gt`Failed to settle thread`).finally(
-            () => settlingThreadKeysRef.current.delete(activeKey),
-          );
-          if (
-            settled &&
-            shouldNavigateAfterThreadPark({
-              threadKey: activeKey,
-              currentThreadKey: readRouteThreadKey(router),
-              action: "settle",
-              now: new Date().toISOString(),
-              thread: readThreadShell(threadRef),
-            })
-          )
-            navigateAfterSettle?.();
-          else stayOnRouteThread(activeKey);
-          return;
-        }
         case "move-active":
           if (plan.unpin && !(await run(unpinThread(threadRef), gt`Failed to unpin thread`)))
-            return;
-          if (
-            plan.unsettle &&
-            !(await run(unsettleThread(threadRef), gt`Failed to un-settle thread`))
-          )
             return;
           if (plan.unsnooze && !(await run(unsnoozeThread(threadRef), gt`Failed to wake thread`)))
             return;
@@ -3880,7 +3839,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           layout={rowLayout}
                           navigationParent={
                             folderRow ??
-                            (section === "working" || section === "snoozed" || section === "settled"
+                            (section === "working" || section === "snoozed"
                               ? `shelf:${section}`
                               : undefined)
                           }
@@ -4021,7 +3980,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             items.push(
                               renderThreadRow(
                                 thread,
-                                sectionByThreadKey.get(threadShellKey(thread)) ?? "active",
+                                sectionByThreadKey.get(threadShellKey(thread)) ??
+                                  (settledThreadKeys.has(threadShellKey(thread))
+                                    ? "settled"
+                                    : "active"),
                                 sortedAsOneList ? undefined : `chat-group:${entry.group.id}`,
                               ),
                             );

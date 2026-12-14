@@ -33,7 +33,7 @@ import {
   shouldNavigateAfterThreadPark,
   type SidebarListItem,
   type SidebarListMarker,
-  type SidebarSection,
+  type SidebarListSection,
   resolveSidebarDropVerb,
   groupSidebarThreadsByProject,
   withoutRemovedCheckout,
@@ -573,7 +573,7 @@ describe("Working shelf (beta)", () => {
 
   describe("dragging", () => {
     const marker = (name: SidebarListMarker): SidebarListItem => ({ kind: "marker", marker: name });
-    const row = (key: string, section: SidebarSection): SidebarListItem => ({
+    const row = (key: string, section: SidebarListSection): SidebarListItem => ({
       kind: "thread",
       key,
       section,
@@ -586,8 +586,6 @@ describe("Working shelf (beta)", () => {
       row("a2", "active"),
       marker("working-header"),
       row("w1", "working"),
-      marker("settled-header"),
-      row("s1", "settled"),
     ];
 
     it("never drops into the Working shelf, and keeps it out of the inbox order", () => {
