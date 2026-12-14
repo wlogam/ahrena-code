@@ -7,7 +7,14 @@ import {
   type AgentFilters as AgentFilterState,
 } from "@t3tools/contracts";
 import { AgentFilters } from "./AgentFilters";
-import { ChatStatusTabs, NewChatGroupButton, ChatGroupHeader } from "./sidebar/ChatGroupControls";
+import {
+  ChatStatusTabs,
+  NewChatGroupButton,
+  ChatGroupHeader,
+  SettledFolderHeader,
+} from "./sidebar/ChatGroupControls";
+import { foldersOf, type GroupTabsFolder } from "../groupTabs";
+import { groupSettledChats, SETTLED_FOLDER_GROUP_PREFIX } from "../sidebarSettledChats";
 import {
   chatStatus,
   groupChats,
@@ -62,7 +69,10 @@ import {
   deriveThreadListShelves,
   partitionThreadList,
   PROJECT_FOLDER_PREVIEW_COUNT,
+  resolveOlderSettledScopes,
   searchThreadList,
+  THREAD_LIST_SETTLED_INITIAL_COUNT,
+  THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
 import { activeThreadSortKey } from "@t3tools/client-runtime/state/thread-sort";
 import {
@@ -188,6 +198,7 @@ import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
+import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useThreadSearch } from "../state/queries";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import {
@@ -443,6 +454,8 @@ function useSidebarThreads(input: {
   readonly agentFilters: AgentFilterState;
   readonly chatStatusFilter: ChatStatusFilter;
   readonly chatSort: ChatListSort;
+  readonly projectScopeKey: string | null;
+  readonly settledFolders: readonly GroupTabsFolder[];
   readonly scopedProjectKeys: ReadonlySet<string> | null;
   readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
@@ -457,6 +470,8 @@ function useSidebarThreads(input: {
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
 }) {
   const {
+    projectScopeKey,
+    settledFolders,
     scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds,
@@ -498,6 +513,18 @@ function useSidebarThreads(input: {
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [settledTail, setSettledTail] = useState({
+    scopeKey: projectScopeKey,
+    count: THREAD_LIST_SETTLED_INITIAL_COUNT,
+  });
+  if (settledTail.scopeKey !== projectScopeKey) {
+    setSettledTail({ scopeKey: projectScopeKey, count: THREAD_LIST_SETTLED_INITIAL_COUNT });
+  }
+  const settledVisibleCount =
+    settledTail.scopeKey === projectScopeKey
+      ? settledTail.count
+      : THREAD_LIST_SETTLED_INITIAL_COUNT;
+  const settledFilter = chatGroupsEnabled && input.chatStatusFilter === "settled";
 
   const agentFiltering = hasAgentFilters(input.agentFilters);
   const matchesAgent = (thread: EnvironmentThreadShell) =>
@@ -519,17 +546,35 @@ function useSidebarThreads(input: {
 
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
     partition;
-  const { visibleSnoozedThreads, visibleWorkingThreads } = deriveThreadListShelves({
+  // Older settled threads load in pages, and only while the Settled filter is the one shown.
+  const olderSettledShelf = useOlderSettledShelf({
+    scopes: resolveOlderSettledScopes({
+      environmentIds: [...serverConfigs.keys()],
+      scopedProjectKeys,
+    }),
+    expanded: settledFilter,
+    visibleCount: settledVisibleCount,
+  });
+  const shelves = deriveThreadListShelves({
     workingThreads,
     snoozedThreads,
-    settledThreads: EMPTY_THREADS,
+    settledThreads,
     workingShelfExpanded: chatGroupsEnabled || workingShelfExpanded,
     snoozedShelfExpanded: chatGroupsEnabled || snoozedShelfExpanded,
-    settledShelfExpanded: false,
+    settledShelfExpanded: settledFilter,
     workingRouteThreadKey: routeRowThreadKey,
     parkedRouteThreadKey: shelfRouteThreadKey,
-    settledLimit: 0,
+    settledLimit: settledVisibleCount,
+    isListedSettled: olderSettledShelf.isListed,
+    unloadedSettledCount: olderSettledShelf.unloadedCount(partition.visibleThreads),
   });
+  useOlderSettledShelfGrowth(olderSettledShelf, shelves.listedSettledThreads);
+  const {
+    hiddenSettledCount,
+    renderedSettledThreads,
+    visibleSnoozedThreads,
+    visibleWorkingThreads,
+  } = shelves;
   const projectFolders =
     folderGroups === null
       ? null
@@ -567,16 +612,25 @@ function useSidebarThreads(input: {
   ];
   const chatGroupsNow = `${nowMinute}:00.000Z`;
   const unfilteredChatOrganization = chatGroupsEnabled
-    ? groupChats(
-        chatGroups,
-        ungroupedOrder,
-        input.chatStatusFilter,
-        chatGroupsNow,
-        ungroupedCollapsed,
-        pinnedCollapsed,
-        pinnedGroupIds,
-        { sort: input.chatSort },
-      )
+    ? settledFilter
+      ? groupSettledChats({
+          groups: chatGroups,
+          threads: renderedSettledThreads,
+          folders: settledFolders,
+          pinnedGroupIds,
+          ungroupedCollapsed,
+          sort: input.chatSort,
+        })
+      : groupChats(
+          chatGroups,
+          ungroupedOrder,
+          input.chatStatusFilter,
+          chatGroupsNow,
+          ungroupedCollapsed,
+          pinnedCollapsed,
+          pinnedGroupIds,
+          { sort: input.chatSort },
+        )
     : null;
   const chatOrganization = agentFiltering
     ? (unfilteredChatOrganization?.map((entry) => ({
@@ -627,7 +681,18 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
-    threadByKey: new Map(ungroupedOrder.map((thread) => [threadShellKey(thread), thread] as const)),
+    threadByKey: new Map(
+      [...ungroupedOrder, ...(settledFilter ? renderedSettledThreads : [])].map(
+        (thread) => [threadShellKey(thread), thread] as const,
+      ),
+    ),
+    olderSettledShelf,
+    hiddenSettledCount,
+    showMoreSettled: () =>
+      setSettledTail((current) => ({
+        scopeKey: current.scopeKey,
+        count: current.count + THREAD_LIST_SETTLED_PAGE_COUNT,
+      })),
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
     snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
@@ -1207,6 +1272,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : undefined,
   });
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
+  const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
   const toggleProjectScopeKey = (key: string) =>
     setProjectScopeKeys(
       projectScopeKeys.includes(key)
@@ -1391,6 +1457,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     orderedThreadKeys,
     threadByKey,
     settledThreadKeys,
+    olderSettledShelf,
+    hiddenSettledCount,
+    showMoreSettled,
     snoozedThreadKeys,
     sectionByThreadKey,
     pinnedKeys,
@@ -1401,6 +1470,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     agentFilters: effectiveAgentFilters,
     chatStatusFilter,
     chatSort,
+    projectScopeKey,
+    settledFolders: foldersOf(projectGroups),
     scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds,
@@ -3941,7 +4012,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       for (const entry of visibleChatOrganization) {
                         const expanded = !entry.group.collapsed;
                         const sortedAsOneList = entry.group.id === RECENT_CHAT_GROUP_ID;
-                        if (!sortedAsOneList)
+                        const settledFolder = entry.group.id.startsWith(
+                          SETTLED_FOLDER_GROUP_PREFIX,
+                        );
+                        if (settledFolder)
+                          items.push(
+                            <SettledFolderHeader
+                              key={`chat-group:${entry.group.id}`}
+                              label={entry.group.name}
+                              count={entry.members.length}
+                            />,
+                          );
+                        else if (!sortedAsOneList)
                           items.push(
                             <ChatGroupHeader
                               key={`chat-group:${entry.group.id}`}
@@ -3984,7 +4066,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   (settledThreadKeys.has(threadShellKey(thread))
                                     ? "settled"
                                     : "active"),
-                                sortedAsOneList ? undefined : `chat-group:${entry.group.id}`,
+                                sortedAsOneList || settledFolder
+                                  ? undefined
+                                  : `chat-group:${entry.group.id}`,
                               ),
                             );
                       }
@@ -4137,6 +4221,43 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     }
                     return items;
                   })()}
+                  {!isSearchingThreads &&
+                  chatStatusFilter === "settled" &&
+                  hiddenSettledCount > 0 ? (
+                    <li className="list-none">
+                      <button
+                        type="button"
+                        data-sidebar-row="settled:more"
+                        aria-disabled={olderSettledShelf.loading}
+                        onClick={() => {
+                          if (olderSettledShelf.loading) return;
+                          olderSettledShelf.retry();
+                          // A failed page was already counted when it was first asked for.
+                          if (!olderSettledShelf.failed) showMoreSettled();
+                        }}
+                        className={REVEAL_ROW_CLASS_NAME}
+                      >
+                        {/* Plus means "add", so revealing more uses a chevron. */}
+                        <ChevronDownIcon aria-hidden className="size-4 shrink-0" />
+                        {olderSettledShelf.loading
+                          ? gt`Loading`
+                          : olderSettledShelf.failed
+                            ? gt`Could not load older threads. Retry`
+                            : gt`${plural(
+                                {
+                                  count: Math.min(
+                                    hiddenSettledCount,
+                                    THREAD_LIST_SETTLED_PAGE_COUNT,
+                                  ),
+                                },
+                                {
+                                  one: part`Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more`,
+                                  other: part`Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more`,
+                                },
+                              )}`}
+                      </button>
+                    </li>
+                  ) : null}
                 </ul>
               </SortableContext>
             </DndContext>

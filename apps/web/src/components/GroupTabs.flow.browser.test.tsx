@@ -329,7 +329,7 @@ it("lists settled sessions only from More, Settled, and leaves the main screen w
   await openSettled();
   await vi.waitFor(() => expect(sidebarRow(app, "retro-2")).not.toBeNull());
   expect(sidebarRow(app, "retro-3")).not.toBeNull();
-  expect(sidebarRow(app, "retro-1")).toBeNull();
+  await vi.waitFor(() => expect(sidebarRow(app, "retro-1")).toBeNull());
   expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-1`);
   await expect
     .element(page.getByRole("button", { name: "Settled sessions" }))
@@ -363,22 +363,24 @@ it("unsettles a row of the Settled list, which leaves it", async () => {
 it("files settled sessions by group or folder, or lists them by when they were settled", async () => {
   using _sort = sortStorage();
   const settledAt = (iso: string) => DateTime.makeUnsafe(iso);
+  const settledNotes: Record<string, string> = {
+    "retro-2": "2026-03-17T13:00:00.000Z",
+    "retro-3": "2026-03-17T11:00:00.000Z",
+  };
+  const retro = retroThreads().map((thread): FakeThread => {
+    const at = settledNotes[thread.id];
+    return at === undefined ? thread : { ...thread, settled: true, settledAt: settledAt(at) };
+  });
   using _env = installFakeEnvironment(
     [
-      ...retroThreads(),
+      ...retro,
       {
         ...threadWithHistory("free-s", 1),
         title: "Loose settled",
         settled: true,
         settledAt: settledAt("2026-03-17T12:00:00.000Z"),
       },
-    ].map((thread) =>
-      thread.id === "retro-2"
-        ? { ...thread, settled: true as const, settledAt: settledAt("2026-03-17T13:00:00.000Z") }
-        : thread.id === "retro-3"
-          ? { ...thread, settled: true as const, settledAt: settledAt("2026-03-17T11:00:00.000Z") }
-          : thread,
-    ),
+    ],
     { acceptCommands: true, providers: [CODEX_PROVIDER] },
   );
   const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
@@ -390,13 +392,16 @@ it("files settled sessions by group or folder, or lists them by when they were s
       .map((id) => id.split(":")[1]);
   await openSettled();
   await vi.waitFor(() => expect(order()).toEqual(["retro-2", "retro-3", "free-s"]));
-  await expect.element(page.getByRole("button", { name: /^Retro/ })).toBeVisible();
-  await expect.element(page.getByText("render", { exact: true })).toBeVisible();
+  const groupHeader = () => app.container.querySelector('[data-sidebar-row="chat-group:retro"]');
+  expect(groupHeader()).not.toBeNull();
+  expect(
+    [...app.container.querySelectorAll("li")].some((item) => item.textContent === "render1"),
+  ).toBe(true);
 
   await userEvent.click(page.getByRole("button", { name: "Sort" }));
   await userEvent.click(page.getByRole("menuitemradio", { name: "Recently settled" }));
   await vi.waitFor(() => expect(order()).toEqual(["retro-2", "free-s", "retro-3"]));
-  expect(page.getByRole("button", { name: /^Retro/ }).elements()).toHaveLength(0);
+  await vi.waitFor(() => expect(groupHeader()).toBeNull());
   expect(localStorage.getItem(SORT_KEY)).toBe('"recent"');
 });
 

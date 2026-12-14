@@ -53,7 +53,11 @@ function useChatStatusLabels() {
     problem: gt`Issues`,
   };
 }
-function ChatSortMenu(props: { value: ChatListSort; onChange: (value: ChatListSort) => void }) {
+function ChatSortMenu(props: {
+  value: ChatListSort;
+  onChange: (value: ChatListSort) => void;
+  settled: boolean;
+}) {
   const gt = useGT();
   const changed = props.value !== "group";
   return (
@@ -83,7 +87,7 @@ function ChatSortMenu(props: { value: ChatListSort; onChange: (value: ChatListSo
             {gt`By group`}
           </MenuRadioItem>
           <MenuRadioItem value="recent" closeOnClick>
-            {gt`Most recent`}
+            {props.settled ? gt`Recently settled` : gt`Most recent`}
           </MenuRadioItem>
         </MenuRadioGroup>
       </MenuPopup>
@@ -102,9 +106,9 @@ export function ChatStatusTabs(props: {
   const gt = useGT();
   const labels = useChatStatusLabels();
   const keys = ["all", "attention", "working"] as const;
-  const moreKeys = ["snoozed", "idle", "problem"] as const;
+  const moreKeys = ["snoozed", "settled", "idle", "problem"] as const;
   const moreSelected = moreKeys.some((key) => key === props.value);
-  const countFor = (key: ChatStatusFilter) =>
+  const countFor = (key: Exclude<ChatStatusFilter, "settled">) =>
     props.threads.filter((thread) => key === "all" || chatStatus(thread, props.now) === key).length;
   return (
     <div className="mx-2 mb-2 pt-2">
@@ -176,9 +180,11 @@ export function ChatStatusTabs(props: {
                     <span className="flex items-center gap-2">
                       <Icon aria-hidden />
                       <span>{labels[key]}</span>
-                      <span className="ml-auto pl-3 text-2xs tabular-nums text-muted-foreground">
-                        {countFor(key)}
-                      </span>
+                      {key === "settled" ? null : (
+                        <span className="ml-auto pl-3 text-2xs tabular-nums text-muted-foreground">
+                          {countFor(key)}
+                        </span>
+                      )}
                     </span>
                   </MenuRadioItem>
                 );
@@ -187,7 +193,11 @@ export function ChatStatusTabs(props: {
           </MenuPopup>
         </Menu>
         {props.onSortChange ? (
-          <ChatSortMenu value={props.sort ?? "group"} onChange={props.onSortChange} />
+          <ChatSortMenu
+            value={props.sort ?? "group"}
+            onChange={props.onSortChange}
+            settled={props.value === "settled"}
+          />
         ) : null}
       </div>
       {moreSelected ? (
@@ -196,6 +206,15 @@ export function ChatStatusTabs(props: {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export function SettledFolderHeader(props: { label: string; count: number }) {
+  return (
+    <li className="flex items-center gap-2 px-2 py-2 text-xs font-medium">
+      <span className="truncate">{props.label}</span>
+      <span className="text-muted-foreground">{props.count}</span>
+    </li>
   );
 }
 
