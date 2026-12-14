@@ -31,6 +31,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { useThreadActions } from "../../hooks/useThreadActions";
+import { registerGroupTabs } from "../../groupTabsVisibility";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { isPreviewFocused } from "../../lib/previewFocus";
 import { isTerminalFocused } from "../../lib/terminalFocus";
@@ -67,6 +68,8 @@ function GroupTabJumpShortcuts(props: { tabIds: readonly string[]; onOpen: (id: 
         : props.tabIds[index];
     if (id) props.onOpen(id);
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the sidebar's thread jumps and number badges that the strip owns mod+N
+  useEffect(() => registerGroupTabs(), []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- installs the keybinding commands while the strip is on screen
   useEffect(
     () =>
