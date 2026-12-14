@@ -32,6 +32,8 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
+vi.mock(import("~/env"), async (original) => ({ ...(await original()), isElectron: true }));
+
 const TITLES = ["Spec do catálogo", "Cronograma web", "Kick-off notas", "Status Preview"];
 const retro = TITLES.map((title, index) => ({
   ...threadWithHistory(`retro-${index + 1}`, 1),
@@ -61,7 +63,7 @@ async function mountAt(threadId: string) {
   return { router, app: await render(<AppRoot router={router} />, { router: false }) };
 }
 
-it.fails("shows the group's strip, switches, settles from the tab and finds it in Settled sessions", async () => {
+it("shows the group's strip, switches, settles from the tab and finds it in Settled sessions", async () => {
   using _env = installFakeEnvironment([...retro, obsidian], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
@@ -83,7 +85,9 @@ it.fails("shows the group's strip, switches, settles from the tab and finds it i
   await expect.element(strip.getByRole("tab", { name: "Kick-off notas" })).not.toBeInTheDocument();
   await userEvent.click(page.getByRole("button", { name: "Settled sessions" }));
   await vi.waitFor(() => expect(router.state.location.pathname).toBe("/settled"));
-  await expect.element(page.getByRole("button", { name: /Kick-off notas/ })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Kick-off notas", exact: true }))
+    .toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Unsettle: Kick-off notas" }));
   await expect.element(page.getByText("No settled sessions")).toBeVisible();
 });
