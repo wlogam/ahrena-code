@@ -81,3 +81,10 @@ it("turns a mounted card to Woke when the clock it is given passes the wake time
   await screen.rerender(card(snoozed, "2026-06-20T00:15:00.000Z"));
   await expect.element(page.getByText("Woke")).toBeVisible();
 });
+
+it("opens with the session's title in the sidebar row's hover card, over its project and machine", async () => {
+  await using _screen = await render(card(completed({ title: "Cronograma web" })), NO_ROUTER);
+  await expect.element(page.getByText("Cronograma web")).toBeVisible();
+  await expect.element(page.getByText("Retro")).toBeVisible();
+  await expect.element(page.getByText("This Mac")).toBeVisible();
+});

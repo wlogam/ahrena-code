@@ -82,6 +82,7 @@ function mountTabs(overrides: Partial<ComponentProps<typeof ChatStatusTabs>> = {
         value="all"
         onChange={() => {}}
         threads={THREADS}
+        settledCount={0}
         now="2026-01-01T00:00:00.000Z"
         sort="group"
         onSortChange={onSortChange}
@@ -91,9 +92,9 @@ function mountTabs(overrides: Partial<ComponentProps<typeof ChatStatusTabs>> = {
   };
 }
 
-it("offers Settled in the More menu between Snoozed and Idle, without a count", async () => {
+it("offers Settled in the More menu between Snoozed and Idle, each with its count", async () => {
   const onChange = vi.fn();
-  const { element } = mountTabs({ onChange });
+  const { element } = mountTabs({ onChange, settledCount: 7 });
   await using _screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
   await userEvent.click(page.getByRole("button", { name: "More status filters" }));
   const items = page.getByRole("menuitemradio").elements();
@@ -103,6 +104,7 @@ it("offers Settled in the More menu between Snoozed and Idle, without a count", 
     "Idle",
     "Issues",
   ]);
+  expect(items.map((item) => item.textContent?.match(/\d+$/)?.[0])).toEqual(["0", "7", "0", "0"]);
   await userEvent.click(page.getByRole("menuitemradio", { name: /Settled/ }));
   expect(onChange).toHaveBeenCalledWith("settled");
 });
@@ -128,4 +130,14 @@ it("sorts from an icon button next to More, and marks a non-default order", asyn
   expect(onSortChange).toHaveBeenCalledWith("recent");
   await screen.rerender(mountTabs({ sort: "recent" }).element);
   expect(screen.container.querySelector("[data-sort-changed]")).not.toBeNull();
+});
+
+it("counts every known settled session beside Settled, and keeps them out of All", async () => {
+  const { element } = mountTabs({ settledCount: 12 });
+  await using screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
+  expect(page.getByRole("tab", { name: /^All/ }).element().textContent).toBe("All0");
+  await userEvent.click(page.getByRole("button", { name: "More status filters" }));
+  const settled = page.getByRole("menuitemradio", { name: /Settled/ });
+  await vi.waitFor(() => expect(settled.element().textContent).toBe("Settled12"));
+  expect(screen.container.textContent).not.toContain("12");
 });

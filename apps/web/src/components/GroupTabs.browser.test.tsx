@@ -1,8 +1,10 @@
 import "../index.css";
 import { expect, it, vi } from "vite-plus/test";
+import { CheckIcon } from "lucide-react";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../test/render";
+import { SharedTooltipProvider } from "./ui/shared-tooltip";
 import { GroupTabs, type GroupTabItem, type GroupTabsProps } from "./GroupTabs";
 
 const TABS: readonly GroupTabItem[] = [
@@ -57,7 +59,7 @@ it("draws the group's tabs with the active one selected and the sessions' signal
   expect(attention.element().firstElementChild?.getAttribute("aria-label")).toBe("Needs attention");
   const running = page.getByRole("tab", { name: /Cronograma web/ });
   expect(running.element().lastElementChild?.getAttribute("aria-label")).toBe("Running");
-  await expect.element(page.getByRole("button", { name: "Retro" })).toBeVisible();
+  expect(page.getByRole("button", { name: "Retro", exact: true }).elements()).toHaveLength(0);
 });
 
 it("draws nothing for fewer than two visible tabs", async () => {
@@ -116,8 +118,6 @@ it("selects, settles and creates through the callbacks", async () => {
   await userEvent.click(page.getByRole("button", { name: "Settle chat: Status Preview" }));
   expect(handlers.onSettle).toHaveBeenCalledWith("d");
   expect(page.getByRole("button", { name: /^Hide tab/ }).elements()).toHaveLength(0);
-  await userEvent.click(page.getByRole("button", { name: "Retro" }));
-  expect(handlers.onLabelClick).toHaveBeenCalledOnce();
 });
 
 it("moves focus with the arrow keys, Home and End, and settles with Delete and Backspace", async () => {
@@ -286,59 +286,61 @@ it("settles with the keyboard, then discards, unsettles and opens the actions me
   expect(handlers.onRename).toHaveBeenCalledWith("c");
 });
 
-it("folds the session cards open from an arrow that says what it controls", async () => {
+it("has no arrow that expands cards, even when it is given details", async () => {
   await wide();
-  const onExpandedChange = vi.fn();
-  const { props } = setup({
-    expanded: false,
-    onExpandedChange,
-    renderDetails: (id) => <span>detail {id}</span>,
-  });
-  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
-  const toggle = page.getByRole("button", { name: "Show session cards" });
-  await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(toggle.element().getAttribute("aria-controls")).toBeTruthy();
+  const { props } = setup({ renderDetails: (id) => <span>detail {id}</span> });
+  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  await expect.element(page.getByRole("tab")).toHaveLength(4);
+  expect(page.getByRole("button", { name: /session cards/ }).elements()).toHaveLength(0);
+  expect(screen.container.querySelector("[data-group-cards]")).toBeNull();
   expect(page.getByText("detail a").elements()).toHaveLength(0);
-  await userEvent.click(toggle);
-  expect(onExpandedChange).toHaveBeenCalledWith(true);
 });
 
-it("draws a card per session with its details, and tabs, close and menu keep working", async () => {
+it("shows a tab's details on hover, in the hover card the sidebar rows use", async () => {
   await wide();
-  const onExpandedChange = vi.fn();
-  const { props, handlers } = setup({
-    expanded: true,
-    onExpandedChange,
-    renderDetails: (id) => <span>detail {id}</span>,
-  });
-  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
-  const toggle = page.getByRole("button", { name: "Hide session cards" });
-  await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
-  const controlled = document.getElementById(toggle.element().getAttribute("aria-controls") ?? "");
-  expect(controlled?.querySelector('[role="tablist"]')).not.toBeNull();
-  await expect.element(page.getByRole("tab")).toHaveLength(4);
-  for (const id of ["a", "b", "c", "d"]) {
-    await expect.element(page.getByText(`detail ${id}`)).toBeVisible();
-  }
-  await userEvent.click(page.getByRole("tab", { name: /Kick-off notas/ }));
-  expect(handlers.onSelect).toHaveBeenCalledWith("c");
-  await userEvent.click(page.getByRole("button", { name: "Settle chat: Cronograma web" }));
-  expect(handlers.onSettle).toHaveBeenCalledWith("b");
-  await userEvent.click(toggle);
-  expect(onExpandedChange).toHaveBeenCalledWith(false);
-  expect(screen.container.querySelector("[data-group-cards]")).not.toBeNull();
+  const { props } = setup({ renderDetails: (id) => <span>detail {id}</span> });
+  await using _screen = await render(
+    <SharedTooltipProvider>
+      <GroupTabs {...props} />
+    </SharedTooltipProvider>,
+    NO_ROUTER_PROPS_ONLY_STRIP,
+  );
+  expect(page.getByText("detail b").elements()).toHaveLength(0);
+  await userEvent.hover(page.getByRole("tab", { name: /Cronograma web/ }));
+  await expect.element(page.getByText("detail b"), { timeout: 3_000 }).toBeVisible();
+  expect(page.getByText("detail a").elements()).toHaveLength(0);
 });
 
-it("puts the cards in the slot it is given, outside its own row", async () => {
+it("settles from the tab with the icon the sidebar row's Settle action uses", async () => {
   await wide();
-  const slot = document.body.appendChild(document.createElement("div"));
-  using _slot = { [Symbol.dispose]: () => slot.remove() };
-  const { props } = setup({ expanded: true, cardsSlot: slot, renderDetails: () => null });
+  const { props } = setup();
   await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
-  await expect.element(page.getByRole("tab")).toHaveLength(4);
-  expect(slot.querySelector('[role="tablist"]')).not.toBeNull();
-  expect(screen.container.querySelector('[role="tablist"]')).toBeNull();
-  expect(screen.container.querySelector("[data-group-tabs] button[aria-expanded]")).not.toBeNull();
+  await using reference = await render(<CheckIcon />, NO_ROUTER_PROPS_ONLY_STRIP);
+  const icon = page
+    .getByRole("button", { name: "Settle chat: Status Preview" })
+    .element()
+    .querySelector("svg");
+  expect(icon?.innerHTML).toBe(reference.container.querySelector("svg")?.innerHTML);
+  expect(icon?.classList.contains("lucide-x")).toBe(false);
+  expect(screen.container.querySelector(".lucide-x")).toBeNull();
+});
+
+it("draws each tab at the height and type size of the app's other tab rows, with their states", async () => {
+  await wide();
+  const { props } = setup();
+  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  const tab = (id: string) =>
+    screen.container.querySelector<HTMLElement>(`[data-group-tab-id="${id}"]`)!;
+  const active = tab("a");
+  const idle = tab("b");
+  expect(active.getBoundingClientRect().height).toBe(24);
+  expect(idle.getBoundingClientRect().height).toBe(24);
+  expect(getComputedStyle(active).fontSize).toBe("12px");
+  const clear = "rgba(0, 0, 0, 0)";
+  expect(getComputedStyle(active).backgroundColor).not.toBe(clear);
+  expect(getComputedStyle(idle).backgroundColor).toBe(clear);
+  await userEvent.hover(idle);
+  await vi.waitFor(() => expect(getComputedStyle(idle).backgroundColor).not.toBe(clear));
 });
 
 it("opens a menu from the plus: Claude session first, then Terminal, then Codex session", async () => {

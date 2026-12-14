@@ -140,15 +140,10 @@ it("opens the group's latest session from its name in the sidebar", async () => 
   );
 });
 
-const CARDS_KEY = "t3code:group-tabs:expanded";
-const cardsStorage = (): Disposable => ({
-  [Symbol.dispose]: () => localStorage.removeItem(CARDS_KEY),
-});
 const chatHeader = () => document.querySelector<HTMLElement>("[data-chat-header]")!;
 const headerHeight = () => chatHeader().getBoundingClientRect().height;
 
 it("draws the tabs in the chat header's own row, with no bar above or below and the thread actions reachable", async () => {
-  using _cards = cardsStorage();
   using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes, solo], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
@@ -166,7 +161,12 @@ it("draws the tabs in the chat header's own row, with no bar above or below and 
   const actions = page.getByRole("button", { name: "Thread actions for Spec do catálogo" });
   await expect.element(actions).toBeVisible();
   expect(chatHeader().contains(actions.element())).toBe(true);
-  expect(page.getByRole("button", { name: "Show session cards" }).elements()).toHaveLength(1);
+  expect(page.getByRole("button", { name: /session cards/ }).elements()).toHaveLength(0);
+  expect(
+    [...chatHeader().querySelectorAll("button")].filter(
+      (button) => button.textContent?.trim() === "Retro",
+    ),
+  ).toHaveLength(0);
   const withStrip = headerHeight();
 
   await router.navigate({
@@ -180,65 +180,32 @@ it("draws the tabs in the chat header's own row, with no bar above or below and 
   expect(Math.abs(headerHeight() - withStrip)).toBeLessThan(1);
 });
 
-it("opens the cards inside the same header block, remembers it, and keeps the jumps and the close", async () => {
-  using _cards = cardsStorage();
+it("keeps the header one row tall and shows a tab's project, machine and agent on hover", async () => {
   using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes, solo], {
-    acceptCommands: true,
-    providers: [CODEX_PROVIDER],
-  });
-  let collapsed = 0;
-  const first = await mountAt("retro-1");
-  try {
-    collapsed = headerHeight();
-    const toggle = page.getByRole("button", { name: "Show session cards" });
-    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(localStorage.getItem(CARDS_KEY)).toBeNull();
-    await userEvent.click(toggle);
-    const strip = page.getByRole("tablist", { name: "Sessions in group Retro" });
-    await expect.element(strip.getByRole("tab")).toHaveLength(4);
-    expect(chatHeader().contains(strip.element())).toBe(true);
-    expect(document.querySelectorAll("[data-group-tabs]")).toHaveLength(1);
-    expect(headerHeight()).toBeGreaterThan(collapsed + 20);
-    const card = strip.getByRole("tab", { name: /Cronograma web/ });
-    const cardText = card.element().textContent ?? "";
-    for (const part of ["Cronograma web", "render", "Ahrena", "Render scenarios"]) {
-      expect(cardText).toContain(part);
-    }
-    expect(localStorage.getItem(CARDS_KEY)).toBe("true");
-
-    await userEvent.keyboard("{Meta>}2{/Meta}");
-    await vi.waitFor(() =>
-      expect(first.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-2`),
-    );
-    await userEvent.click(strip.getByRole("button", { name: "Settle chat: Kick-off notas" }));
-    await expect.element(strip.getByRole("tab")).toHaveLength(3);
-  } finally {
-    await first.app[Symbol.asyncDispose]();
-  }
-
-  await using again = (await mountAt("retro-1")).app;
-  void again;
-  const hide = page.getByRole("button", { name: "Hide session cards" });
-  await expect.element(hide).toHaveAttribute("aria-expanded", "true");
-  await userEvent.click(hide);
-  await vi.waitFor(() => expect(Math.abs(headerHeight() - collapsed)).toBeLessThan(1));
-  expect(localStorage.getItem(CARDS_KEY)).toBe("false");
-});
-
-it("opens the cards on a narrow screen too, where the selector stands in for the tabs", async () => {
-  using _cards = cardsStorage();
-  using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
   });
   const { app } = await mountAt("retro-1");
   await using _app = app;
-  await page.viewport(520, 900);
-  await expect.element(page.getByRole("button", { name: "Show session cards" })).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Show session cards" }));
-  await expect
-    .element(page.getByRole("tablist", { name: "Sessions in group Retro" }).getByRole("tab"))
-    .toHaveLength(4);
+  const strip = page.getByRole("tablist", { name: "Sessions in group Retro" });
+  await expect.element(strip.getByRole("tab")).toHaveLength(4);
+  const tabs = [...chatHeader().querySelectorAll<HTMLElement>("[data-group-tab-id]")];
+  for (const tab of tabs) {
+    expect(Math.abs(tab.getBoundingClientRect().height - 24)).toBeLessThan(1);
+    expect(chatHeader().contains(tab)).toBe(true);
+  }
+  expect(document.querySelector("[data-group-cards]")).toBeNull();
+  expect(localStorage.getItem("t3code:group-tabs:expanded")).toBeNull();
+  await userEvent.hover(strip.getByRole("tab", { name: /Cronograma web/ }));
+  await expect.element(page.getByText("Render scenarios"), { timeout: 3_000 }).toBeVisible();
+  const hover = page
+    .getByText("Render scenarios")
+    .element()
+    .closest('[data-slot="tooltip-popup"]')!;
+  const hoverText = hover.textContent ?? "";
+  for (const part of ["Cronograma web", "render", "Ahrena", "Render scenarios"]) {
+    expect(hoverText).toContain(part);
+  }
 });
 
 it("keeps the origin badge of a delegated session beside the tabs", async () => {
@@ -259,7 +226,6 @@ it("keeps the origin badge of a delegated session beside the tabs", async () => 
 });
 
 it("returns focus to the thread actions when a rename opened from them ends with Escape", async () => {
-  using _cards = cardsStorage();
   using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
