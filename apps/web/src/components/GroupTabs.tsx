@@ -18,6 +18,7 @@ import {
 } from "react";
 
 import { observeResize } from "~/lib/observeResize";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/button";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
@@ -201,6 +202,7 @@ function GroupTab(props: {
         type="button"
         role="tab"
         aria-selected={selected}
+        {...(selected ? { "data-workspace-focus-default": "" } : {})}
         tabIndex={selected ? 0 : -1}
         className={cn(
           "flex min-w-0 items-center gap-1.5 py-1.5 pl-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -435,6 +437,7 @@ function TabActionsMenu(props: {
 
 function GroupTabStrip(props: GroupTabsProps) {
   const gt = useGT();
+  const area = workspaceAreaProps("group-tabs", 0.5, gt`Group sessions`);
   const listRef = useRef<HTMLDivElement>(null);
   const [menuTarget, setMenuTarget] = useState<TabMenuTarget | null>(null);
   const overflow = useStripOverflow(listRef, props.activeId);
@@ -445,6 +448,7 @@ function GroupTabStrip(props: GroupTabsProps) {
     <div
       className="flex min-h-9 shrink-0 items-center gap-1 border-b border-border bg-background pl-2 pr-32"
       data-group-tabs
+      {...area}
     >
       <NarrowSelector
         label={props.label}
