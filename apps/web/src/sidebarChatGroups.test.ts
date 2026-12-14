@@ -1,8 +1,14 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { groupChats, latestChatToOpen, PINNED_CHAT_GROUP_ID } from "./sidebarChatGroups";
+import {
+  groupChats,
+  latestChatToOpen,
+  PINNED_CHAT_GROUP_ID,
+  RECENT_CHAT_GROUP_ID,
+} from "./sidebarChatGroups";
+import { groupSettledChats, SETTLED_FOLDER_GROUP_PREFIX } from "./sidebarSettledChats";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "./test-fixtures";
 
 const ENV = EnvironmentId.make("local");
@@ -112,5 +118,58 @@ describe("opening the group's latest session from its name", () => {
   it("opens nothing for an empty group or one with only settled sessions", () => {
     expect(latestChatToOpen([], null)).toBeNull();
     expect(latestChatToOpen([settled("x")], null)).toBeNull();
+  });
+});
+
+describe("settled sessions listed by More, Settled", () => {
+  const settledAt = (id: string, at: string, overrides: ThreadFixtureOverrides = {}) =>
+    chat(id, { settledOverride: "settled", settledAt: at, ...overrides });
+  const FOLDERS = [
+    {
+      key: "render",
+      label: "render",
+      projectKeys: new Set([`${ENV}:project-test`]),
+    },
+  ];
+  const input = (sort: "group" | "recent") => ({
+    groups: [RETRO],
+    threads: [
+      settledAt("settled-one", "2026-12-01T10:00:00.000Z"),
+      settledAt("loose", "2026-12-02T10:00:00.000Z"),
+      settledAt("a", "2026-12-03T10:00:00.000Z"),
+      settledAt("nowhere", "2026-12-04T10:00:00.000Z", {
+        projectId: ProjectId.make("project-elsewhere"),
+      }),
+    ],
+    folders: FOLDERS,
+    pinnedGroupIds: [],
+    ungroupedCollapsed: false,
+    sort,
+  });
+
+  it("files each session under its chat group, else its project folder, newest settled first", () => {
+    const entries = groupSettledChats(input("group"));
+    expect(entries.map((entry) => entry.group.id)).toEqual([
+      "retro",
+      `${SETTLED_FOLDER_GROUP_PREFIX}render`,
+      "",
+    ]);
+    expect(entries.map((entry) => ids(entry.threads))).toEqual([
+      ["a", "settled-one"],
+      ["loose"],
+      ["nowhere"],
+    ]);
+    expect(entries[1]!.group.name).toBe("render");
+  });
+
+  it("lists one flat list by settledAt, newest first, ignoring groups and pins", () => {
+    const entries = groupSettledChats(input("recent"));
+    expect(entries.map((entry) => entry.group.id)).toEqual([RECENT_CHAT_GROUP_ID]);
+    expect(ids(entries[0]!.threads)).toEqual(["nowhere", "a", "loose", "settled-one"]);
+  });
+
+  it("is empty when nothing is settled", () => {
+    expect(groupSettledChats({ ...input("group"), threads: [] })).toEqual([]);
+    expect(groupSettledChats({ ...input("recent"), threads: [] })).toEqual([]);
   });
 });

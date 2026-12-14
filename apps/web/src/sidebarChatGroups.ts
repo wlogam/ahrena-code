@@ -9,7 +9,7 @@ export const RECENT_CHAT_GROUP_ID = "__ahrena_recent__";
 export type ChatListSort = "group" | "recent";
 export type ChatGroup = ClientSettings["sidebarChatGroups"][number];
 export type ChatStatus = "attention" | "working" | "snoozed" | "settled" | "idle" | "problem";
-export type ChatStatusFilter = "all" | Exclude<ChatStatus, "settled">;
+export type ChatStatusFilter = "all" | ChatStatus;
 const chatKey = (thread: EnvironmentThreadShell) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 

@@ -91,12 +91,30 @@ function mountTabs(overrides: Partial<ComponentProps<typeof ChatStatusTabs>> = {
   };
 }
 
-it("keeps Settled out of the More menu", async () => {
-  const { element } = mountTabs();
+it("offers Settled in the More menu between Snoozed and Idle, without a count", async () => {
+  const onChange = vi.fn();
+  const { element } = mountTabs({ onChange });
   await using _screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
   await userEvent.click(page.getByRole("button", { name: "More status filters" }));
-  await expect.element(page.getByRole("menuitemradio", { name: /Snoozed/ })).toBeVisible();
-  expect(page.getByRole("menuitemradio", { name: /Settled/ }).elements()).toHaveLength(0);
+  const items = page.getByRole("menuitemradio").elements();
+  expect(items.map((item) => item.textContent?.replace(/\d+$/, "").trim())).toEqual([
+    "Snoozed",
+    "Settled",
+    "Idle",
+    "Issues",
+  ]);
+  await userEvent.click(page.getByRole("menuitemradio", { name: /Settled/ }));
+  expect(onChange).toHaveBeenCalledWith("settled");
+});
+
+it("sorts the Settled list by when it was settled, from the same sort button", async () => {
+  const { element, onSortChange } = mountTabs({ value: "settled" });
+  await using _screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
+  await userEvent.click(page.getByRole("button", { name: "Sort" }));
+  await expect.element(page.getByRole("menuitemradio", { name: "By group" })).toBeChecked();
+  expect(page.getByRole("menuitemradio", { name: "Most recent" }).elements()).toHaveLength(0);
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Recently settled" }));
+  expect(onSortChange).toHaveBeenCalledWith("recent");
 });
 
 it("sorts from an icon button next to More, and marks a non-default order", async () => {

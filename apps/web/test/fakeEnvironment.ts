@@ -239,6 +239,8 @@ export interface FakeThread {
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
   readonly olderSettled?: true;
   readonly settled?: true;
+  /** When a settled thread was settled; every settled thread shares one instant otherwise. */
+  readonly settledAt?: DateTime.Utc;
   readonly sentAt?: DateTime.Utc;
   readonly returnedAt?: DateTime.Utc;
   /** Makes this a thread whose snooze has ended, which the sidebar marks Woke until it is visited. */
@@ -296,6 +298,7 @@ const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSub
 
 const omitSettled = ({
   settled: _settled,
+  settledAt: _settledAt,
   sentAt: _sentAt,
   returnedAt: _returnedAt,
   olderSettled: _older,
@@ -349,7 +352,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     updatedAt: AT,
     archivedAt: null,
     settledOverride: thread.olderSettled || thread.settled ? "settled" : null,
-    settledAt: thread.olderSettled || thread.settled ? AT : null,
+    settledAt: thread.olderSettled || thread.settled ? (thread.settledAt ?? AT) : null,
     lastVisitedAt: AT,
     deletedAt: null,
     ...(thread.woke ? { snoozedAt: AT, snoozedUntil: WOKE_AT } : {}),

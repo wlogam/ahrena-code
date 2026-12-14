@@ -301,3 +301,136 @@ it("creates a session inside the group from the strip's plus", async () => {
     expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(5),
   );
 });
+
+const openSettled = async () => {
+  await userEvent.click(page.getByRole("button", { name: "More status filters" }));
+  await userEvent.click(page.getByRole("menuitemradio", { name: /Settled/ }));
+};
+const sidebarRow = (app: { container: HTMLElement }, threadId: string) =>
+  app.container.querySelector<HTMLElement>(`[data-sidebar-row="${keyOf(threadId)}"]`);
+const olderThreads = (count: number): FakeThread[] =>
+  Array.from({ length: count }, (_, index) => ({
+    ...threadWithHistory(`old-${String(index).padStart(2, "0")}`, 1),
+    title: `Old ${index}`,
+    settled: true as const,
+  }));
+const oldRows = (app: { container: HTMLElement }) =>
+  app.container.querySelectorAll(`[data-sidebar-row^="${ENVIRONMENT_ID}:old-"]`).length;
+
+it("lists settled sessions only from More, Settled, and leaves the main screen where it is", async () => {
+  using _env = installFakeEnvironment(retroThreads(["retro-2", "retro-3"]), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await expect.element(page.getByRole("button", { name: "More status filters" })).toBeVisible();
+  expect(sidebarRow(app, "retro-2")).toBeNull();
+  await openSettled();
+  await vi.waitFor(() => expect(sidebarRow(app, "retro-2")).not.toBeNull());
+  expect(sidebarRow(app, "retro-3")).not.toBeNull();
+  expect(sidebarRow(app, "retro-1")).toBeNull();
+  expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-1`);
+  await expect
+    .element(page.getByRole("button", { name: "Settled sessions" }))
+    .not.toBeInTheDocument();
+  await userEvent.click(page.getByRole("tab", { name: /^All/ }));
+  await vi.waitFor(() => expect(sidebarRow(app, "retro-2")).toBeNull());
+  expect(sidebarRow(app, "retro-1")).not.toBeNull();
+});
+
+it("unsettles a row of the Settled list, which leaves it", async () => {
+  using _env = installFakeEnvironment(retroThreads(["retro-2", "retro-3"]), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await openSettled();
+  await vi.waitFor(() => expect(sidebarRow(app, "retro-2")).not.toBeNull());
+  const row = page.elementLocator(sidebarRow(app, "retro-2")!);
+  await userEvent.hover(row);
+  await userEvent.click(row.getByRole("button", { name: "Unsettle thread" }));
+  await vi.waitFor(() =>
+    expect(
+      dispatchedCommands().filter((command) => command.type === "thread.unsettle"),
+    ).toMatchObject([{ threadId: "retro-2" }]),
+  );
+  await vi.waitFor(() => expect(sidebarRow(app, "retro-2")).toBeNull());
+  expect(sidebarRow(app, "retro-3")).not.toBeNull();
+});
+
+it("files settled sessions by group or folder, or lists them by when they were settled", async () => {
+  using _sort = sortStorage();
+  const settledAt = (iso: string) => DateTime.makeUnsafe(iso);
+  using _env = installFakeEnvironment(
+    [
+      ...retroThreads(),
+      {
+        ...threadWithHistory("free-s", 1),
+        title: "Loose settled",
+        settled: true,
+        settledAt: settledAt("2026-03-17T12:00:00.000Z"),
+      },
+    ].map((thread) =>
+      thread.id === "retro-2"
+        ? { ...thread, settled: true as const, settledAt: settledAt("2026-03-17T13:00:00.000Z") }
+        : thread.id === "retro-3"
+          ? { ...thread, settled: true as const, settledAt: settledAt("2026-03-17T11:00:00.000Z") }
+          : thread,
+    ),
+    { acceptCommands: true, providers: [CODEX_PROVIDER] },
+  );
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  const order = () =>
+    [...app.container.querySelectorAll<HTMLElement>("[data-sidebar-row]")]
+      .map((row) => row.dataset.sidebarRow ?? "")
+      .filter((id) => ["retro-2", "retro-3", "free-s"].some((thread) => id === keyOf(thread)))
+      .map((id) => id.split(":")[1]);
+  await openSettled();
+  await vi.waitFor(() => expect(order()).toEqual(["retro-2", "retro-3", "free-s"]));
+  await expect.element(page.getByRole("button", { name: /^Retro/ })).toBeVisible();
+  await expect.element(page.getByText("render", { exact: true })).toBeVisible();
+
+  await userEvent.click(page.getByRole("button", { name: "Sort" }));
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Recently settled" }));
+  await vi.waitFor(() => expect(order()).toEqual(["retro-2", "free-s", "retro-3"]));
+  expect(page.getByRole("button", { name: /^Retro/ }).elements()).toHaveLength(0);
+  expect(localStorage.getItem(SORT_KEY)).toBe('"recent"');
+});
+
+it("pages older settled sessions with Show more", async () => {
+  using _env = installFakeEnvironment([...retroThreads(), ...olderThreads(14)], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await openSettled();
+  await expect.element(page.getByRole("button", { name: "Show 4 more" })).toBeVisible();
+  expect(oldRows(app)).toBe(10);
+  await userEvent.click(page.getByRole("button", { name: "Show 4 more" }));
+  await vi.waitFor(() => expect(oldRows(app)).toBe(14));
+  expect(page.getByRole("button", { name: /^Show \d+ more$/ }).elements()).toHaveLength(0);
+});
+
+it("retries a failed page from Show more without asking for another one", async () => {
+  Object.assign(shelfProbe, { listed: 10, visibleCounts: [], retries: 0 });
+  using _probe = { [Symbol.dispose]: () => Object.assign(shelfProbe, { listed: Infinity }) };
+  using _env = installFakeEnvironment([...retroThreads(), ...olderThreads(14)], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await openSettled();
+  await userEvent.click(page.getByRole("button", { name: "Show 4 more" }));
+  const retry = page.getByRole("button", { name: "Could not load older threads. Retry" });
+  await expect.element(retry).toBeVisible();
+  const asked = Math.max(...shelfProbe.visibleCounts);
+  await userEvent.click(retry);
+  await vi.waitFor(() => expect(shelfProbe.retries).toBeGreaterThan(0));
+  expect(Math.max(...shelfProbe.visibleCounts)).toBe(asked);
+  expect(oldRows(app)).toBe(10);
+});
