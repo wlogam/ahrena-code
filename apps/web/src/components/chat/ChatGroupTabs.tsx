@@ -14,7 +14,8 @@ import {
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { memo, useEffect, useEffectEvent, useState } from "react";
+import * as Schema from "effect/Schema";
+import { memo, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import {
@@ -27,6 +28,7 @@ import {
 } from "../../groupTabs";
 import { undoLatestThreadAction } from "../../hooks/showThreadUndoNotice";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
@@ -45,16 +47,22 @@ import {
   useQuietThreadShells,
   useServerConfigs,
 } from "../../state/entities";
+import { useEnvironmentIdentities, useEnvironmentMachines } from "../../state/environments";
 import { openThreadWorkspaceDialog } from "../../state/threadWorkspace";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { GroupTabs } from "../GroupTabs";
+import { WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
+import { GroupTabCardDetails } from "./GroupTabCardDetails";
 import { sidebarFolderRowId } from "../sidebar/SidebarProjectFolderHeader";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { MoveToGroupDialog, RenameThreadDialog } from "./GroupTabDialogs";
 
+const threadKeyOf = (thread: { readonly environmentId: EnvironmentId; readonly id: ThreadId }) =>
+  scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 const NARROW_QUERY = "(max-width: 639.98px)";
+const CARDS_EXPANDED_KEY = "t3code:group-tabs:expanded";
 
 type TabDialog =
   | { readonly kind: "rename"; readonly ref: ScopedThreadRef; readonly title: string }
@@ -100,6 +108,10 @@ function ConnectedGroupTabs(props: {
   threadId: ThreadId;
   title: string;
   folders: readonly GroupTabsFolder[] | null;
+  fallback: ReactNode;
+  showFallback: boolean;
+  actions: ReactNode;
+  cardsSlot: HTMLElement | null;
 }) {
   const gt = useGT();
   const threadRef = scopeThreadRef(props.environmentId, props.threadId);
@@ -122,6 +134,9 @@ function ConnectedGroupTabs(props: {
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
+  const [expanded, setExpanded] = useLocalStorage(CARDS_EXPANDED_KEY, false, Schema.Boolean);
+  const environments = useEnvironmentIdentities();
+  const machines = useEnvironmentMachines();
   const [settling, setSettling] = useState<ReadonlySet<string>>(new Set());
   const [dialog, setDialog] = useState<TabDialog | null>(null);
 
@@ -142,7 +157,7 @@ function ConnectedGroupTabs(props: {
     ? `${active.environmentId}:${active.projectId}`
     : drafts.find((draft) => draft.threadKey === activeKey)?.projectKey;
   const owner = groupOfThread(activeKey, activeProjectKey, chatGroups, props.folders);
-  if (owner === null) return null;
+  if (owner === null) return props.fallback;
 
   const sidebarFolderMode = boringSidebarEnabled && chatGroups === null;
   const partition = partitionThreadList({
@@ -169,7 +184,7 @@ function ConnectedGroupTabs(props: {
     folders: props.folders,
     shellsReady,
   });
-  if (!view) return null;
+  if (!view || props.showFallback) return props.fallback;
   const tabs = view.tabs.map((tab) => (settling.has(tab.id) ? { ...tab, settling: true } : tab));
 
   const open = (id: string) => {
@@ -293,22 +308,48 @@ function ConnectedGroupTabs(props: {
     row?.focus({ preventScroll: true });
   };
 
+  const renderDetails = (id: string) => {
+    const thread = threads.find((candidate) => threadKeyOf(candidate) === id);
+    if (!thread) return null;
+    const projectKey = `${thread.environmentId}:${thread.projectId}`;
+    return (
+      <GroupTabCardDetails
+        thread={thread}
+        projectLabel={
+          props.folders?.find((folder) => folder.projectKeys.has(projectKey))?.label ?? null
+        }
+        environmentLabel={
+          environments.find((environment) => environment.environmentId === thread.environmentId)
+            ?.label ?? null
+        }
+        machine={machines.get(thread.environmentId) ?? "server"}
+      />
+    );
+  };
+
   return (
     <>
-      <GroupTabs
-        label={view.label}
-        tabs={tabs}
-        activeId={view.activeId}
-        onSelect={(id) => void open(id)}
-        onSettle={settle}
-        onUnsettle={unsettle}
-        onDiscard={discard}
-        onArchive={archive}
-        onRename={rename}
-        onMove={move}
-        onNew={startNew}
-        onLabelClick={revealGroup}
-      />
+      <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
+        <GroupTabs
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          cardsSlot={props.cardsSlot}
+          renderDetails={renderDetails}
+          actions={props.actions}
+          label={view.label}
+          tabs={tabs}
+          activeId={view.activeId}
+          onSelect={(id) => void open(id)}
+          onSettle={settle}
+          onUnsettle={unsettle}
+          onDiscard={discard}
+          onArchive={archive}
+          onRename={rename}
+          onMove={move}
+          onNew={startNew}
+          onLabelClick={revealGroup}
+        />
+      </WorkspaceBreadcrumbItem>
       {tabs.length > 1 ? (
         <GroupTabJumpShortcuts tabIds={tabs.map((tab) => tab.id)} onOpen={(id) => void open(id)} />
       ) : null}
@@ -353,6 +394,10 @@ interface ChatGroupTabsProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly title: string;
+  readonly fallback: ReactNode;
+  readonly showFallback: boolean;
+  readonly actions: ReactNode;
+  readonly cardsSlot: HTMLElement | null;
 }
 
 function FolderGroupTabs(props: ChatGroupTabsProps) {

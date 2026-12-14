@@ -8155,8 +8155,10 @@
   "c8f1a564df775b96": "Zmień nazwę",
   "be0fe248b7107c31": "Move to another group",
   "d33a3b95757a22ca": "Sesje grupy",
-  "0a4d897ac2f3206b": "Przewiń karty w lewo",
   "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "eb72af88f4d22f0c": "Ukryj karty sesji",
+  "1a447fef92d13148": "Pokaż karty sesji",
+  "0a4d897ac2f3206b": "Przewiń karty w lewo",
   "325de97987514769": "Przewiń karty w prawo",
   "64771e4da8a15f3c": "Nowy czat w grupie",
   "6df5a5badc04a75a": "Ten komputer jest wyłączony",
@@ -10564,16 +10566,10 @@
   "bb5a5ea74c0d66a4": "Opcje Fast i Ultrafast są niedostępne przy tym połączeniu ChatGPT. Użyj istniejącego loginu Codex CLI, aby korzystać z opcji prędkości obsługiwanych przez Twoje konto.",
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",
   "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
+  "8db02b98d4297404": ["Działania wątku dla ", ["title"]],
+  "48d13bc9ce37be5e": "Akcje wątku",
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
   "e250dd3ecc9f364a": ["Otwórz nadrzędny wątek: ", ["title"]],
-  "8db02b98d4297404": ["Działania wątku dla ", ["title"]],
-  "6776c8c65bce6d94": [
-    "Nowy wątek w ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "618698958b0620de": [
     "Rozpoczęty przez agenta na ",
     {
@@ -10581,6 +10577,13 @@
       "v": "v"
     },
     " przez powiązane środowisko."
+  ],
+  "6776c8c65bce6d94": [
+    "Nowy wątek w ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "01b498bc46bc79d1": ["Podgląd ", ["name"]],
   "8efcc803cb1c777c": "Podgląd obrazu",
@@ -10947,6 +10950,17 @@
       }
     ]
   ],
+  "9440a93941cd8f94": "Konfigurowanie",
+  "9d97a7f9e1151ede": "Cel",
+  "a64bf8a49e0b84ca": "Pracuje",
+  "9842880493c5d4b3": "Czeka",
+  "4e36ecfa529e06a6": "Zatwierdzenie",
+  "853f8ef3cf7eddc8": "Wejście",
+  "6a2627f2d443b9d1": "Żądanie",
+  "4e2cda7e59c8b279": "Ograniczone",
+  "f2c2d92538d121a6": "Niepowodzenie",
+  "615d2fdc0a93bb24": "Obudzony",
+  "3289313a9cc92802": "Gotowe",
   "3fbfdc98bcf7e351": "Rename chat",
   "91476e5113922511": "Chat title",
   "ab72d114d0d156a9": "Zapisz",
@@ -23390,17 +23404,6 @@
   ],
   "5b43574dce682f85": "Wystąpił błąd",
   "f923e3ed6cf7fd31": "Uśpij wątek",
-  "9440a93941cd8f94": "Konfigurowanie",
-  "9d97a7f9e1151ede": "Cel",
-  "a64bf8a49e0b84ca": "Pracuje",
-  "9842880493c5d4b3": "Czeka",
-  "4e36ecfa529e06a6": "Zatwierdzenie",
-  "853f8ef3cf7eddc8": "Wejście",
-  "6a2627f2d443b9d1": "Żądanie",
-  "4e2cda7e59c8b279": "Ograniczone",
-  "f2c2d92538d121a6": "Niepowodzenie",
-  "615d2fdc0a93bb24": "Obudzony",
-  "3289313a9cc92802": "Gotowe",
   "915c92ecde05b381": "Oczekujące",
   "231c9f85d96ddef0": ["Zgłoszenie ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

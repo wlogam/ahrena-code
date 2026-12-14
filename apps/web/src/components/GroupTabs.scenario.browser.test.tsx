@@ -186,37 +186,41 @@ it("opens the cards inside the same header block, remembers it, and keeps the ju
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
   });
+  let collapsed = 0;
   const first = await mountAt("retro-1");
-  const collapsed = headerHeight();
-  await expect
-    .element(page.getByRole("button", { name: "Show session cards" }))
-    .toHaveAttribute("aria-expanded", "false");
-  expect(localStorage.getItem(CARDS_KEY)).toBeNull();
-  await userEvent.click(page.getByRole("button", { name: "Show session cards" }));
-  const strip = page.getByRole("tablist", { name: "Sessions in group Retro" });
-  await expect.element(strip.getByRole("tab")).toHaveLength(4);
-  expect(chatHeader().contains(strip.element())).toBe(true);
-  expect(document.querySelectorAll("[data-group-tabs]")).toHaveLength(1);
-  expect(headerHeight()).toBeGreaterThan(collapsed + 20);
-  const card = strip.getByRole("tab", { name: /Cronograma web/ });
-  await expect.element(card).toHaveTextContent("Render scenarios");
-  await expect.element(card).toHaveTextContent("Cronograma web");
-  expect(localStorage.getItem(CARDS_KEY)).toBe("true");
+  try {
+    collapsed = headerHeight();
+    const toggle = page.getByRole("button", { name: "Show session cards" });
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(localStorage.getItem(CARDS_KEY)).toBeNull();
+    await userEvent.click(toggle);
+    const strip = page.getByRole("tablist", { name: "Sessions in group Retro" });
+    await expect.element(strip.getByRole("tab")).toHaveLength(4);
+    expect(chatHeader().contains(strip.element())).toBe(true);
+    expect(document.querySelectorAll("[data-group-tabs]")).toHaveLength(1);
+    expect(headerHeight()).toBeGreaterThan(collapsed + 20);
+    const card = strip.getByRole("tab", { name: /Cronograma web/ });
+    const cardText = card.element().textContent ?? "";
+    for (const part of ["Cronograma web", "render", "Ahrena", "Render scenarios"]) {
+      expect(cardText).toContain(part);
+    }
+    expect(localStorage.getItem(CARDS_KEY)).toBe("true");
 
-  await userEvent.keyboard("{Meta>}2{/Meta}");
-  await vi.waitFor(() =>
-    expect(first.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-2`),
-  );
-  await userEvent.click(strip.getByRole("button", { name: "Settle chat: Kick-off notas" }));
-  await expect.element(strip.getByRole("tab")).toHaveLength(3);
-  await first.app[Symbol.asyncDispose]();
+    await userEvent.keyboard("{Meta>}2{/Meta}");
+    await vi.waitFor(() =>
+      expect(first.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-2`),
+    );
+    await userEvent.click(strip.getByRole("button", { name: "Settle chat: Kick-off notas" }));
+    await expect.element(strip.getByRole("tab")).toHaveLength(3);
+  } finally {
+    await first.app[Symbol.asyncDispose]();
+  }
 
-  const again = await mountAt("retro-1");
-  await using _again = again.app;
-  await expect
-    .element(page.getByRole("button", { name: "Hide session cards" }))
-    .toHaveAttribute("aria-expanded", "true");
-  await userEvent.click(page.getByRole("button", { name: "Hide session cards" }));
+  await using again = (await mountAt("retro-1")).app;
+  void again;
+  const hide = page.getByRole("button", { name: "Hide session cards" });
+  await expect.element(hide).toHaveAttribute("aria-expanded", "true");
+  await userEvent.click(hide);
   await vi.waitFor(() => expect(Math.abs(headerHeight() - collapsed)).toBeLessThan(1));
   expect(localStorage.getItem(CARDS_KEY)).toBe("false");
 });

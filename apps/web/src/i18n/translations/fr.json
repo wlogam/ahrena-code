@@ -7453,8 +7453,10 @@
   "c8f1a564df775b96": "Renommer",
   "be0fe248b7107c31": "Move to another group",
   "d33a3b95757a22ca": "Sessions du groupe",
-  "0a4d897ac2f3206b": "Faire défiler les onglets vers la gauche",
   "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "eb72af88f4d22f0c": "Masquer les cartes de session",
+  "1a447fef92d13148": "Afficher les cartes de session",
+  "0a4d897ac2f3206b": "Faire défiler les onglets vers la gauche",
   "325de97987514769": "Faire défiler les onglets vers la droite",
   "64771e4da8a15f3c": "Nouvelle conversation dans le groupe",
   "6df5a5badc04a75a": "Cet ordinateur est éteint",
@@ -9665,16 +9667,10 @@
   "bb5a5ea74c0d66a4": "Fast et Ultrafast ne sont pas disponibles avec cette connexion ChatGPT. Utilisez une connexion Codex CLI existante pour les options de vitesse prises en charge par votre compte.",
   "5c0eb4217bb673bd": "Forfait ChatGPT utilisé",
   "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
+  "8db02b98d4297404": ["Actions du fil ", ["title"]],
+  "48d13bc9ce37be5e": "Actions du fil",
   "5ccdfad88d67abce": "Fil d’Ariane du fil",
   "e250dd3ecc9f364a": ["Ouvrir le fil parent : ", ["title"]],
-  "8db02b98d4297404": ["Actions du fil ", ["title"]],
-  "6776c8c65bce6d94": [
-    "Nouveau fil dans ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "618698958b0620de": [
     "Démarré par un agent sur ",
     {
@@ -9682,6 +9678,13 @@
       "v": "v"
     },
     " via un environnement associé."
+  ],
+  "6776c8c65bce6d94": [
+    "Nouveau fil dans ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "01b498bc46bc79d1": ["Aperçu de ", ["name"]],
   "8efcc803cb1c777c": "Aperçu de l’image",
@@ -10038,6 +10041,17 @@
       }
     ]
   ],
+  "9440a93941cd8f94": "Configuration",
+  "9d97a7f9e1151ede": "Objectif",
+  "a64bf8a49e0b84ca": "En cours",
+  "9842880493c5d4b3": "En attente",
+  "4e36ecfa529e06a6": "Approbation",
+  "853f8ef3cf7eddc8": "Entrée",
+  "6a2627f2d443b9d1": "Demande",
+  "4e2cda7e59c8b279": "Limité",
+  "f2c2d92538d121a6": "Échec",
+  "615d2fdc0a93bb24": "Réveillé",
+  "3289313a9cc92802": "Terminé",
   "3fbfdc98bcf7e351": "Rename chat",
   "91476e5113922511": "Chat title",
   "ab72d114d0d156a9": "Enregistrer",
@@ -21968,17 +21982,6 @@
   ],
   "5b43574dce682f85": "Une erreur s’est produite",
   "f923e3ed6cf7fd31": "Reporter le fil",
-  "9440a93941cd8f94": "Configuration",
-  "9d97a7f9e1151ede": "Objectif",
-  "a64bf8a49e0b84ca": "En cours",
-  "9842880493c5d4b3": "En attente",
-  "4e36ecfa529e06a6": "Approbation",
-  "853f8ef3cf7eddc8": "Entrée",
-  "6a2627f2d443b9d1": "Demande",
-  "4e2cda7e59c8b279": "Limité",
-  "f2c2d92538d121a6": "Échec",
-  "615d2fdc0a93bb24": "Réveillé",
-  "3289313a9cc92802": "Terminé",
   "915c92ecde05b381": "En attente",
   "231c9f85d96ddef0": ["Ticket ", ["key"], " : ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

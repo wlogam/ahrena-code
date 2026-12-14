@@ -7410,8 +7410,10 @@
   "c8f1a564df775b96": "Cambiar nombre",
   "be0fe248b7107c31": "Move to another group",
   "d33a3b95757a22ca": "Sesiones del grupo",
-  "0a4d897ac2f3206b": "Desplazar pestañas a la izquierda",
   "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "eb72af88f4d22f0c": "Ocultar tarjetas de sesión",
+  "1a447fef92d13148": "Mostrar tarjetas de sesión",
+  "0a4d897ac2f3206b": "Desplazar pestañas a la izquierda",
   "325de97987514769": "Desplazar pestañas a la derecha",
   "64771e4da8a15f3c": "Nuevo chat en el grupo",
   "6df5a5badc04a75a": "Este equipo está apagado",
@@ -9607,16 +9609,10 @@
   "bb5a5ea74c0d66a4": "Fast y Ultrafast no están disponibles con esta conexión de ChatGPT. Usa un inicio de sesión existente de Codex CLI para las opciones de velocidad que admita tu cuenta.",
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
   "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
+  "8db02b98d4297404": ["Acciones del hilo ", ["title"]],
+  "48d13bc9ce37be5e": "Acciones del hilo",
   "5ccdfad88d67abce": "Ruta de navegación del hilo",
   "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
-  "8db02b98d4297404": ["Acciones del hilo ", ["title"]],
-  "6776c8c65bce6d94": [
-    "Nuevo hilo en ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "618698958b0620de": [
     "Iniciado por un agente en ",
     {
@@ -9624,6 +9620,13 @@
       "v": "v"
     },
     " a través de un entorno vinculado."
+  ],
+  "6776c8c65bce6d94": [
+    "Nuevo hilo en ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "01b498bc46bc79d1": ["Vista previa de ", ["name"]],
   "8efcc803cb1c777c": "Vista previa de la imagen",
@@ -9972,6 +9975,17 @@
       }
     ]
   ],
+  "9440a93941cd8f94": "Preparando",
+  "9d97a7f9e1151ede": "Objetivo",
+  "a64bf8a49e0b84ca": "Trabajando",
+  "9842880493c5d4b3": "Esperando",
+  "4e36ecfa529e06a6": "Aprobación",
+  "853f8ef3cf7eddc8": "Entrada",
+  "6a2627f2d443b9d1": "Solicitud",
+  "4e2cda7e59c8b279": "Limitado",
+  "f2c2d92538d121a6": "Falló",
+  "615d2fdc0a93bb24": "Reactivado",
+  "3289313a9cc92802": "Hecho",
   "3fbfdc98bcf7e351": "Rename chat",
   "91476e5113922511": "Chat title",
   "ab72d114d0d156a9": "Guardar",
@@ -21863,17 +21877,6 @@
   ],
   "5b43574dce682f85": "Se produjo un error",
   "f923e3ed6cf7fd31": "Posponer hilo",
-  "9440a93941cd8f94": "Preparando",
-  "9d97a7f9e1151ede": "Objetivo",
-  "a64bf8a49e0b84ca": "Trabajando",
-  "9842880493c5d4b3": "Esperando",
-  "4e36ecfa529e06a6": "Aprobación",
-  "853f8ef3cf7eddc8": "Entrada",
-  "6a2627f2d443b9d1": "Solicitud",
-  "4e2cda7e59c8b279": "Limitado",
-  "f2c2d92538d121a6": "Falló",
-  "615d2fdc0a93bb24": "Reactivado",
-  "3289313a9cc92802": "Hecho",
   "915c92ecde05b381": "Pendiente",
   "231c9f85d96ddef0": ["Incidencia ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

@@ -7345,8 +7345,10 @@
   "c8f1a564df775b96": "Byt namn",
   "be0fe248b7107c31": "Move to another group",
   "d33a3b95757a22ca": "Gruppsessioner",
-  "0a4d897ac2f3206b": "Rulla flikar åt vänster",
   "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "eb72af88f4d22f0c": "Dölj sessionskort",
+  "1a447fef92d13148": "Visa sessionskort",
+  "0a4d897ac2f3206b": "Rulla flikar åt vänster",
   "325de97987514769": "Rulla flikar åt höger",
   "64771e4da8a15f3c": "Ny chatt i grupp",
   "6df5a5badc04a75a": "Den här datorn är avstängd",
@@ -9559,16 +9561,10 @@
   "bb5a5ea74c0d66a4": "Snabb och Ultrasnabb är inte tillgängliga med den här ChatGPT-anslutningen. Använd en befintlig Codex CLI-inloggning för de hastighetsalternativ ditt konto stöder.",
   "5c0eb4217bb673bd": "Använder ChatGPT-abonnemang",
   "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
+  "8db02b98d4297404": ["Trådåtgärder för ", ["title"]],
+  "48d13bc9ce37be5e": "Trådåtgärder",
   "5ccdfad88d67abce": "Trådens sökväg",
   "e250dd3ecc9f364a": ["Öppna överordnad tråd: ", ["title"]],
-  "8db02b98d4297404": ["Trådåtgärder för ", ["title"]],
-  "6776c8c65bce6d94": [
-    "Ny tråd i ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "618698958b0620de": [
     "Startad av en agent på ",
     {
@@ -9576,6 +9572,13 @@
       "v": "v"
     },
     " via en länkad miljö."
+  ],
+  "6776c8c65bce6d94": [
+    "Ny tråd i ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "01b498bc46bc79d1": ["Förhandsvisa ", ["name"]],
   "8efcc803cb1c777c": "Förhandsvisa bild",
@@ -9924,6 +9927,17 @@
       }
     ]
   ],
+  "9440a93941cd8f94": "Konfigurerar",
+  "9d97a7f9e1151ede": "Mål",
+  "a64bf8a49e0b84ca": "Arbetar",
+  "9842880493c5d4b3": "Väntar",
+  "4e36ecfa529e06a6": "Godkännande",
+  "853f8ef3cf7eddc8": "Indata",
+  "6a2627f2d443b9d1": "Förfrågan",
+  "4e2cda7e59c8b279": "Begränsad",
+  "f2c2d92538d121a6": "Misslyckades",
+  "615d2fdc0a93bb24": "Väckt",
+  "3289313a9cc92802": "Klar",
   "3fbfdc98bcf7e351": "Rename chat",
   "91476e5113922511": "Chat title",
   "ab72d114d0d156a9": "Spara",
@@ -21753,17 +21767,6 @@
   ],
   "5b43574dce682f85": "Ett fel uppstod",
   "f923e3ed6cf7fd31": "Snooza tråd",
-  "9440a93941cd8f94": "Konfigurerar",
-  "9d97a7f9e1151ede": "Mål",
-  "a64bf8a49e0b84ca": "Arbetar",
-  "9842880493c5d4b3": "Väntar",
-  "4e36ecfa529e06a6": "Godkännande",
-  "853f8ef3cf7eddc8": "Indata",
-  "6a2627f2d443b9d1": "Förfrågan",
-  "4e2cda7e59c8b279": "Begränsad",
-  "f2c2d92538d121a6": "Misslyckades",
-  "615d2fdc0a93bb24": "Väckt",
-  "3289313a9cc92802": "Klar",
   "915c92ecde05b381": "Väntar",
   "231c9f85d96ddef0": ["Ärende ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

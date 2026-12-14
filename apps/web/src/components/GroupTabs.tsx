@@ -10,12 +10,15 @@ import {
 import {
   useEffect,
   useEffectEvent,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { observeResize } from "~/lib/observeResize";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -48,6 +51,11 @@ export interface GroupTabsProps {
   readonly onMove: (id: string) => void;
   readonly onNew: () => void;
   readonly onLabelClick: () => void;
+  readonly expanded?: boolean;
+  readonly onExpandedChange?: (expanded: boolean) => void;
+  readonly cardsSlot?: HTMLElement | null;
+  readonly renderDetails?: (id: string) => ReactNode;
+  readonly actions?: ReactNode;
 }
 
 interface StripOverflow {
@@ -162,16 +170,24 @@ const FOCUS_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 function GroupTab(props: {
   tab: GroupTabItem;
   selected: boolean;
+  card?: ReactNode;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onOpenMenu: (target: TabMenuTarget) => void;
 }) {
   const gt = useGT();
   const { tab, selected } = props;
+  const asCard = props.card !== undefined;
   const dimmed = tab.archived || tab.settled || tab.settling;
   const canClose = !dimmed;
   if (tab.loading && !selected) {
-    return <span aria-hidden data-loading-tab className="h-5 w-20 shrink-0 rounded-md bg-muted" />;
+    return (
+      <span
+        aria-hidden
+        data-loading-tab
+        className={cn("shrink-0 rounded-md bg-muted", asCard ? "h-14" : "h-5 w-20")}
+      />
+    );
   }
   const openMenu = (element: HTMLElement) => props.onOpenMenu({ id: tab.id, anchor: element });
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -190,7 +206,8 @@ function GroupTab(props: {
     <div
       data-group-tab-id={tab.id}
       className={cn(
-        "flex shrink-0 items-center rounded-md hover:bg-accent",
+        "flex items-center rounded-md hover:bg-accent",
+        asCard ? "min-w-0 items-stretch border border-border" : "shrink-0",
         selected && "bg-accent",
       )}
       onContextMenu={(event) => {
@@ -205,7 +222,10 @@ function GroupTab(props: {
         {...(selected ? { "data-workspace-focus-default": "" } : {})}
         tabIndex={selected ? 0 : -1}
         className={cn(
-          "flex min-w-0 items-center gap-1.5 py-1.5 pl-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "flex min-w-0 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          asCard
+            ? "flex-1 flex-col items-stretch gap-1 px-2 py-1.5 text-left"
+            : "items-center gap-1.5 py-1.5 pl-2",
           !canClose && "pr-2",
           selected ? "font-medium text-foreground" : "text-muted-foreground",
           (dimmed || tab.draft) && "italic",
@@ -214,15 +234,29 @@ function GroupTab(props: {
         onClick={() => props.onSelect(tab.id)}
         onKeyDown={onKeyDown}
       >
-        <StatusMarks tab={tab} part="before" />
-        <span className="max-w-[14ch] truncate lg:max-w-44">{tab.title}</span>
-        <StatusMarks tab={tab} part="after" />
+        {asCard ? (
+          <>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <StatusMarks tab={tab} part="before" />
+              <span className="truncate text-sm">{tab.title}</span>
+              <StatusMarks tab={tab} part="after" />
+            </span>
+            {props.card}
+          </>
+        ) : (
+          <>
+            <StatusMarks tab={tab} part="before" />
+            <span className="max-w-[14ch] truncate lg:max-w-44">{tab.title}</span>
+            <StatusMarks tab={tab} part="after" />
+          </>
+        )}
       </button>
       {canClose ? (
         <Button
           variant="ghost"
           size="icon-xs"
           tabIndex={-1}
+          className={asCard ? "mt-1 mr-1" : undefined}
           aria-label={
             tab.draft
               ? gt`Discard draft: ${{ title: tab.title }}`
@@ -439,94 +473,128 @@ function GroupTabStrip(props: GroupTabsProps) {
   const gt = useGT();
   const area = workspaceAreaProps("group-tabs", 0.5, gt`Group sessions`);
   const listRef = useRef<HTMLDivElement>(null);
+  const controlsId = useId();
   const [menuTarget, setMenuTarget] = useState<TabMenuTarget | null>(null);
   const overflow = useStripOverflow(listRef, props.activeId);
   const cutTabs = props.tabs.filter((tab) => overflow.cutIds.includes(tab.id));
+  const expanded = props.expanded === true;
   const scroll = (direction: 1 | -1) =>
     listRef.current?.scrollBy({ left: direction * listRef.current.clientWidth * 0.6 });
-  return (
+  const tabList = (asCards: boolean) => (
     <div
-      className="flex min-h-9 shrink-0 items-center gap-1 border-b border-border bg-background pl-2 pr-32"
-      data-group-tabs
-      {...area}
+      ref={asCards ? undefined : listRef}
+      role="tablist"
+      aria-label={gt`Sessions in group ${{ group: props.label }}`}
+      className={
+        asCards
+          ? "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-1"
+          : "flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [&::-webkit-scrollbar]:h-1"
+      }
     >
-      <NarrowSelector
-        label={props.label}
-        tabs={props.tabs}
-        activeId={props.activeId}
-        onSelect={props.onSelect}
-        onSettle={props.onSettle}
-        onUnsettle={props.onUnsettle}
-        onDiscard={props.onDiscard}
-        onOpenMenu={setMenuTarget}
-      />
-      <div className="hidden min-w-0 flex-1 items-center gap-1 sm:flex">
+      {props.tabs.map((tab) => (
+        <GroupTab
+          key={tab.id}
+          tab={tab}
+          selected={tab.id === props.activeId}
+          card={asCards ? (props.renderDetails?.(tab.id) ?? null) : undefined}
+          onSelect={props.onSelect}
+          onClose={(id) => (tab.draft ? props.onDiscard(id) : props.onSettle(id))}
+          onOpenMenu={setMenuTarget}
+        />
+      ))}
+    </div>
+  );
+  const cards = expanded ? (
+    <div id={controlsId} data-group-cards className="w-full basis-full px-2 pb-2">
+      {tabList(true)}
+    </div>
+  ) : null;
+  return (
+    <>
+      <div className="flex min-w-0 flex-1 items-center gap-1" data-group-tabs {...area}>
         <Button
           variant="ghost"
-          size="xs"
-          className="hidden lg:inline-flex"
-          onClick={props.onLabelClick}
+          size="icon-xs"
+          aria-label={expanded ? gt`Hide session cards` : gt`Show session cards`}
+          aria-expanded={expanded}
+          aria-controls={controlsId}
+          onClick={() => props.onExpandedChange?.(!expanded)}
         >
-          {props.label}
+          <ChevronDownIcon aria-hidden className={cn(!expanded && "-rotate-90")} />
         </Button>
-        {overflow.canScrollLeft ? (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Scroll tabs left`}
-            onClick={() => scroll(-1)}
-          >
-            <ChevronLeftIcon />
-          </Button>
-        ) : null}
+        <NarrowSelector
+          label={props.label}
+          tabs={props.tabs}
+          activeId={props.activeId}
+          onSelect={props.onSelect}
+          onSettle={props.onSettle}
+          onUnsettle={props.onUnsettle}
+          onDiscard={props.onDiscard}
+          onOpenMenu={setMenuTarget}
+        />
         <div
-          ref={listRef}
-          role="tablist"
-          aria-label={gt`Sessions in group ${{ group: props.label }}`}
-          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [&::-webkit-scrollbar]:h-1"
+          id={expanded ? undefined : controlsId}
+          className="hidden min-w-0 flex-1 items-center gap-1 sm:flex"
         >
-          {props.tabs.map((tab) => (
-            <GroupTab
-              key={tab.id}
-              tab={tab}
-              selected={tab.id === props.activeId}
-              onSelect={props.onSelect}
-              onClose={(id) => (tab.draft ? props.onDiscard(id) : props.onSettle(id))}
-              onOpenMenu={setMenuTarget}
-            />
-          ))}
-        </div>
-        {overflow.canScrollRight ? (
           <Button
             variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Scroll tabs right`}
-            onClick={() => scroll(1)}
+            size="xs"
+            className="hidden lg:inline-flex"
+            onClick={props.onLabelClick}
           >
-            <ChevronRightIcon />
+            {props.label}
           </Button>
-        ) : null}
-        {cutTabs.length > 0 ? <MoreTabsMenu cutTabs={cutTabs} onSelect={props.onSelect} /> : null}
+          {expanded ? null : (
+            <>
+              {overflow.canScrollLeft ? (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={gt`Scroll tabs left`}
+                  onClick={() => scroll(-1)}
+                >
+                  <ChevronLeftIcon />
+                </Button>
+              ) : null}
+              {tabList(false)}
+              {overflow.canScrollRight ? (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={gt`Scroll tabs right`}
+                  onClick={() => scroll(1)}
+                >
+                  <ChevronRightIcon />
+                </Button>
+              ) : null}
+              {cutTabs.length > 0 ? (
+                <MoreTabsMenu cutTabs={cutTabs} onSelect={props.onSelect} />
+              ) : null}
+            </>
+          )}
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={gt`New chat in group`}
+          onClick={props.onNew}
+        >
+          <PlusIcon />
+        </Button>
+        {props.actions}
+        <TabActionsMenu
+          target={menuTarget}
+          tab={props.tabs.find((tab) => tab.id === menuTarget?.id)}
+          onClose={() => setMenuTarget(null)}
+          onSettle={props.onSettle}
+          onUnsettle={props.onUnsettle}
+          onArchive={props.onArchive}
+          onRename={props.onRename}
+          onMove={props.onMove}
+        />
       </div>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={gt`New chat in group`}
-        onClick={props.onNew}
-      >
-        <PlusIcon />
-      </Button>
-      <TabActionsMenu
-        target={menuTarget}
-        tab={props.tabs.find((tab) => tab.id === menuTarget?.id)}
-        onClose={() => setMenuTarget(null)}
-        onSettle={props.onSettle}
-        onUnsettle={props.onUnsettle}
-        onArchive={props.onArchive}
-        onRename={props.onRename}
-        onMove={props.onMove}
-      />
-    </div>
+      {cards && props.cardsSlot ? createPortal(cards, props.cardsSlot) : cards}
+    </>
   );
 }
 
