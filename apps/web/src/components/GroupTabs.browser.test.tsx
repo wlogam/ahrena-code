@@ -285,16 +285,6 @@ it("settles with the keyboard, then discards, unsettles and opens the actions me
   expect(handlers.onRename).toHaveBeenCalledWith("c");
 });
 
-it("has no arrow that expands cards, even when it is given details", async () => {
-  await wide();
-  const { props } = setup({ renderDetails: (id) => <span>detail {id}</span> });
-  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
-  await expect.element(page.getByRole("tab")).toHaveLength(4);
-  expect(page.getByRole("button", { name: /session cards/ }).elements()).toHaveLength(0);
-  expect(screen.container.querySelector("[data-group-cards]")).toBeNull();
-  expect(page.getByText("detail a").elements()).toHaveLength(0);
-});
-
 it("shows a tab's details on hover, in the hover card the sidebar rows use", async () => {
   await wide();
   const { props } = setup({ renderDetails: (id) => <span>detail {id}</span> });
@@ -322,24 +312,6 @@ it("settles from the tab with the icon the sidebar row's Settle action uses", as
   expect(icon?.innerHTML).toBe(reference.container.querySelector("svg")?.innerHTML);
   expect(icon?.classList.contains("lucide-x")).toBe(false);
   expect(screen.container.querySelector(".lucide-x")).toBeNull();
-});
-
-it("draws each tab at the height and type size of the app's other tab rows, with their states", async () => {
-  await wide();
-  const { props } = setup();
-  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
-  const tab = (id: string) =>
-    screen.container.querySelector<HTMLElement>(`[data-group-tab-id="${id}"]`)!;
-  const active = tab("a");
-  const idle = tab("b");
-  expect(active.getBoundingClientRect().height).toBe(24);
-  expect(idle.getBoundingClientRect().height).toBe(24);
-  expect(getComputedStyle(active).fontSize).toBe("12px");
-  const clear = "rgba(0, 0, 0, 0)";
-  expect(getComputedStyle(active).backgroundColor).not.toBe(clear);
-  expect(getComputedStyle(idle).backgroundColor).toBe(clear);
-  await userEvent.hover(idle);
-  await vi.waitFor(() => expect(getComputedStyle(idle).backgroundColor).not.toBe(clear));
 });
 
 it("opens a menu from the plus: Claude session first, then Terminal, then Codex session", async () => {

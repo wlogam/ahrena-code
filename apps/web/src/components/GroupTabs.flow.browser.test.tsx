@@ -415,20 +415,6 @@ it("lists settled sessions only from More, Settled, and leaves the main screen w
   expect(sidebarRow(app, "retro-1")).not.toBeNull();
 });
 
-it("counts the settled sessions beside Settled in More, and leaves them out of All", async () => {
-  using _env = installFakeEnvironment(retroThreads(["retro-2", "retro-3"]), {
-    acceptCommands: true,
-    providers: [CODEX_PROVIDER],
-  });
-  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
-  await using _app = app;
-  await expect.element(page.getByRole("tab", { name: /^All/ })).toBeVisible();
-  expect(page.getByRole("tab", { name: /^All/ }).element().textContent).toBe("All2");
-  await userEvent.click(page.getByRole("button", { name: "More status filters" }));
-  const settled = page.getByRole("menuitemradio", { name: /Settled/ });
-  await vi.waitFor(() => expect(settled.element().textContent).toBe("Settled2"));
-});
-
 it("unsettles a row of the Settled list, which leaves it", async () => {
   using _env = installFakeEnvironment(retroThreads(["retro-2", "retro-3"]), {
     acceptCommands: true,

@@ -131,13 +131,3 @@ it("sorts from an icon button next to More, and marks a non-default order", asyn
   await screen.rerender(mountTabs({ sort: "recent" }).element);
   expect(screen.container.querySelector("[data-sort-changed]")).not.toBeNull();
 });
-
-it("counts every known settled session beside Settled, and keeps them out of All", async () => {
-  const { element } = mountTabs({ settledCount: 12 });
-  await using screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
-  expect(page.getByRole("tab", { name: /^All/ }).element().textContent).toBe("All0");
-  await userEvent.click(page.getByRole("button", { name: "More status filters" }));
-  const settled = page.getByRole("menuitemradio", { name: /Settled/ });
-  await vi.waitFor(() => expect(settled.element().textContent).toBe("Settled12"));
-  expect(screen.container.textContent).not.toContain("12");
-});

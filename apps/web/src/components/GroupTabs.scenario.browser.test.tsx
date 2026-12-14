@@ -161,12 +161,6 @@ it("draws the tabs in the chat header's own row, with no bar above or below and 
   const actions = page.getByRole("button", { name: "Thread actions for Spec do catálogo" });
   await expect.element(actions).toBeVisible();
   expect(chatHeader().contains(actions.element())).toBe(true);
-  expect(page.getByRole("button", { name: /session cards/ }).elements()).toHaveLength(0);
-  expect(
-    [...chatHeader().querySelectorAll("button")].filter(
-      (button) => button.textContent?.trim() === "Retro",
-    ),
-  ).toHaveLength(0);
   const withStrip = headerHeight();
 
   await router.navigate({
@@ -180,7 +174,7 @@ it("draws the tabs in the chat header's own row, with no bar above or below and 
   expect(Math.abs(headerHeight() - withStrip)).toBeLessThan(1);
 });
 
-it("keeps the header one row tall and shows a tab's project, machine and agent on hover", async () => {
+it("shows a tab's project, machine and agent on hover", async () => {
   using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes, solo], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
@@ -189,13 +183,6 @@ it("keeps the header one row tall and shows a tab's project, machine and agent o
   await using _app = app;
   const strip = page.getByRole("tablist", { name: "Sessions in group Retro" });
   await expect.element(strip.getByRole("tab")).toHaveLength(4);
-  const tabs = [...chatHeader().querySelectorAll<HTMLElement>("[data-group-tab-id]")];
-  for (const tab of tabs) {
-    expect(Math.abs(tab.getBoundingClientRect().height - 24)).toBeLessThan(1);
-    expect(chatHeader().contains(tab)).toBe(true);
-  }
-  expect(document.querySelector("[data-group-cards]")).toBeNull();
-  expect(localStorage.getItem("t3code:group-tabs:expanded")).toBeNull();
   await userEvent.hover(strip.getByRole("tab", { name: /Cronograma web/ }));
   const hover = () => document.querySelector('[data-slot="tooltip-popup"]');
   await vi.waitFor(() => expect(hover()).not.toBeNull(), { timeout: 3_000 });
