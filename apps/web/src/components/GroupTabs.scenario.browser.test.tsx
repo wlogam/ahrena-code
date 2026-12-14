@@ -8,6 +8,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { startWorkspaceFocus } from "~/lib/workspaceFocus";
 import { getRouter } from "~/router";
 import {
   CODEX_PROVIDER,
@@ -40,6 +41,8 @@ const retro = TITLES.map((title, index) => ({
   title,
 }));
 const obsidian = { ...threadWithHistory("mac-1", 1), title: "Obsidian vault" };
+const obsidianNotes = { ...threadWithHistory("mac-2", 1), title: "Obsidian notes" };
+const keyOf = (thread: { readonly id: string }) => `${ENVIRONMENT_ID}:${thread.id}`;
 
 async function mountAt(threadId: string) {
   __setClientSettingsForTests({
@@ -47,11 +50,12 @@ async function mountAt(threadId: string) {
     sidebarChatGroupsEnabled: true,
     sidebarChatGroups: [
       {
-        id: "retro",
-        name: "Retro",
+        id: "mac",
+        name: "Mac",
         collapsed: false,
-        threadKeys: retro.map((thread) => `${ENVIRONMENT_ID}:${thread.id}`),
+        threadKeys: [obsidian, obsidianNotes].map(keyOf),
       },
+      { id: "retro", name: "Retro", collapsed: false, threadKeys: retro.map(keyOf) },
     ],
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
@@ -63,28 +67,65 @@ async function mountAt(threadId: string) {
   return { router, app: await render(<AppRoot router={router} />, { router: false }) };
 }
 
-it("shows the group's strip, switches, settles from the tab and finds it in Settled sessions", async () => {
-  using _env = installFakeEnvironment([...retro, obsidian], {
+it("shows the group's strip, switches, jumps by number, settles from the tab and finds it in Settled sessions", async () => {
+  using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
   });
   const { router, app } = await mountAt("retro-1");
   await using _app = app;
+  using _focus = { [Symbol.dispose]: startWorkspaceFocus(router) };
+  const pathname = () => router.state.location.pathname;
   const strip = page.getByRole("tablist", { name: "Sessions in group Retro" });
   await expect.element(strip.getByRole("tab")).toHaveLength(4);
   await expect
     .element(strip.getByRole("tab", { name: "Spec do catálogo" }))
     .toHaveAttribute("aria-selected", "true");
+
+  await expect.element(page.getByRole("navigation").first()).toBeVisible();
+  await expect.element(page.getByRole("main")).toBeVisible();
+  const region = page.getByRole("region", { name: "Group sessions" });
+  await expect.element(region.getByRole("tablist")).toBeVisible();
+  await expect.element(region.getByRole("button", { name: "New chat in group" })).toBeVisible();
+  expect(
+    [...document.querySelectorAll<HTMLElement>("[data-group-tabs] button")].filter(
+      (button) => !button.getAttribute("aria-label") && !button.textContent?.trim(),
+    ),
+  ).toEqual([]);
+
   await userEvent.click(strip.getByRole("tab", { name: "Cronograma web" }));
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-2`));
+  await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-2`));
+
+  document
+    .querySelector<HTMLElement>('[data-workspace-area="sidebar"] [data-sidebar-row]')
+    ?.focus();
+  await userEvent.keyboard("{F6}");
+  await expect.element(strip.getByRole("tab", { name: "Cronograma web" })).toHaveFocus();
+  await userEvent.keyboard("{F6}");
+  await vi.waitFor(() =>
+    expect(document.activeElement?.closest('[data-workspace-area="conversation"]')).not.toBeNull(),
+  );
+  await userEvent.keyboard("{Shift>}{F6}{/Shift}");
+  await expect.element(strip.getByRole("tab", { name: "Cronograma web" })).toHaveFocus();
+
   await userEvent.keyboard("{Meta>}3{/Meta}");
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-3`));
+  await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-3`));
+  const visited: string[] = [];
+  const stop = router.subscribe("onResolved", () => visited.push(pathname()));
+  await userEvent.keyboard("{Meta>}5{/Meta}");
+  await userEvent.keyboard("{Meta>}9{/Meta}");
+  await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-4`));
+  await vi.waitFor(() => expect(visited).toEqual([`/${ENVIRONMENT_ID}/retro-4`]));
+  stop();
+  await userEvent.keyboard("{Meta>}3{/Meta}");
+  await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-3`));
+
   await userEvent.click(strip.getByRole("button", { name: "Settle chat: Kick-off notas" }));
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-2`));
+  await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-2`));
   await expect.element(strip.getByRole("tab")).toHaveLength(3);
   await expect.element(strip.getByRole("tab", { name: "Kick-off notas" })).not.toBeInTheDocument();
   await userEvent.click(page.getByRole("button", { name: "Settled sessions" }));
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe("/settled"));
+  await vi.waitFor(() => expect(pathname()).toBe("/settled"));
   await expect
     .element(page.getByRole("button", { name: "Kick-off notas", exact: true }))
     .toBeVisible();
@@ -93,7 +134,7 @@ it("shows the group's strip, switches, settles from the tab and finds it in Sett
 });
 
 it("opens the group's latest session from its name in the sidebar", async () => {
-  using _env = installFakeEnvironment([...retro, obsidian], {
+  using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
   });
