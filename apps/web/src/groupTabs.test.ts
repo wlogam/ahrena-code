@@ -118,6 +118,30 @@ describe("deriveGroupTabs from a project folder", () => {
   });
 });
 
+describe("deriveGroupTabs for a session outside every chat group", () => {
+  const folders = [{ key: "f1", label: "ahrena", projectKeys: new Set(["local:p1"]) }];
+  const inFolder = (id: string) => chat(id, { projectId: ProjectId.make("p1") });
+
+  it("falls back to the folder of its project, leaving out sessions that sit in a chat group", () => {
+    const ordered = [inFolder("x"), inFolder("y"), inFolder("a")];
+    const view = deriveGroupTabs(input({ open: "x", ordered, folders }));
+    expect(view?.kind).toBe("folder");
+    expect(view?.tabs.map((tab) => tab.title)).toEqual(["x", "y"]);
+  });
+
+  it("keeps the chat group for a session that is in one, even with folders known", () => {
+    const ordered = [inFolder("a"), inFolder("b"), inFolder("x")];
+    const view = deriveGroupTabs(input({ open: "a", ordered, folders }));
+    expect(view?.kind).toBe("chat");
+    expect(view?.tabs.map((tab) => tab.title)).toEqual(["a", "b"]);
+  });
+
+  it("has no strip for a session with neither a chat group nor a folder", () => {
+    const ordered = [chat("loose", { projectId: ProjectId.make("p9") }), inFolder("y")];
+    expect(deriveGroupTabs(input({ open: "loose", ordered, folders }))).toBeNull();
+  });
+});
+
 describe("neighbourAfterClosing", () => {
   const tabs = ["a", "b", "c", "d"].map((id) => ({ id, title: id }));
 

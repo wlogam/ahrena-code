@@ -125,6 +125,23 @@ it("shows a generic message, not the server's text, when settling from the tab f
   expect(document.body.textContent).not.toContain("pg-internal-7");
 });
 
+it("shows the project folder's strip for a session outside every chat group", async () => {
+  using _env = installFakeEnvironment(
+    [
+      ...retroThreads(),
+      { ...threadWithHistory("free-1", 1), title: "Loose one" },
+      { ...threadWithHistory("free-2", 1), title: "Loose two" },
+    ],
+    { acceptCommands: true, providers: [CODEX_PROVIDER] },
+  );
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/free-1`);
+  await using _app = app;
+  const folderStrip = page.getByRole("tablist", { name: "Sessions in group render" });
+  await expect.element(folderStrip.getByRole("tab", { name: "Loose one" })).toBeVisible();
+  await expect.element(folderStrip.getByRole("tab", { name: "Loose two" })).toBeVisible();
+  expect(folderStrip.getByRole("tab", { name: "Spec do catálogo" }).elements()).toHaveLength(0);
+});
+
 it("closing a tab that is not the open one leaves the open session alone", async () => {
   using _env = installFakeEnvironment(retroThreads(), {
     acceptCommands: true,
