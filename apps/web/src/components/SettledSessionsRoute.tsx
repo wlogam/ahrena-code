@@ -43,7 +43,6 @@ export function SettledSessionsRoute() {
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const chatGroupsEnabled = useClientSettings((settings) => settings.sidebarChatGroupsEnabled);
   const chatGroups = useClientSettings((settings) => settings.sidebarChatGroups);
-  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const projectGroups = useSidebarProjectGroups();
   const minute = useNowMinute();
   const nowIso = `${minute}:00.000Z`;
@@ -82,7 +81,7 @@ export function SettledSessionsRoute() {
   const allRows = settledSessionRows(
     shelves.visibleSettledThreads,
     chatGroupsEnabled ? chatGroups : null,
-    !chatGroupsEnabled && boringSidebarEnabled ? foldersOf(projectGroups) : null,
+    foldersOf(projectGroups),
   );
   const listedIds = new Set(allRows.map((row) => row.id));
   if ([...leaving].some((id) => !listedIds.has(id))) {

@@ -63,6 +63,7 @@ function ConnectedGroupTabs(props: {
   const chatGroups = useClientSettings((settings) =>
     settings.sidebarChatGroupsEnabled ? settings.sidebarChatGroups : null,
   );
+  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const workingShelf = useClientSettings((settings) => settings.sidebarWorkingShelfEnabled);
   const confirmThreadArchive = useClientSettings((settings) => settings.confirmThreadArchive);
   const threads = useQuietThreadShells();
@@ -99,15 +100,15 @@ function ConnectedGroupTabs(props: {
   const owner = groupOfThread(activeKey, activeProjectKey, chatGroups, props.folders);
   if (owner === null) return null;
 
-  const folderMode = owner.kind === "folder";
+  const sidebarFolderMode = boringSidebarEnabled && chatGroups === null;
   const partition = partitionThreadList({
     threads,
     now: `${minute}:00.000Z`,
     delegatedUnderParent,
     snoozeEnvironmentIds: serverConfigs,
     settlementEnvironmentIds: serverConfigs,
-    workingShelfEnabled: workingShelf && !folderMode,
-    sortActiveBySend: folderMode,
+    workingShelfEnabled: workingShelf && !sidebarFolderMode,
+    sortActiveBySend: sidebarFolderMode,
   });
   const view = deriveGroupTabs({
     activeKey,
