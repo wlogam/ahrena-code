@@ -37,9 +37,10 @@ const completed = (overrides: Parameters<typeof makeThreadFixture>[0] = {}) =>
     ...overrides,
   });
 
-const card = (thread: ReturnType<typeof completed>) => (
+const card = (thread: ReturnType<typeof completed>, now = "2026-06-20T00:30:00.000Z") => (
   <GroupTabCardDetails
     thread={thread}
+    now={now}
     projectLabel="Retro"
     environmentLabel="This Mac"
     machine="server"
@@ -69,5 +70,14 @@ it("shows Woke on a card whose snooze ended and which was not visited since", as
     card(completed({ snoozedUntil: "2026-06-20T00:15:00.000Z" })),
     NO_ROUTER,
   );
+  await expect.element(page.getByText("Woke")).toBeVisible();
+});
+
+it("turns a mounted card to Woke when the clock it is given passes the wake time", async () => {
+  const snoozed = completed({ snoozedUntil: "2026-06-20T00:15:00.000Z" });
+  await using screen = await render(card(snoozed, "2026-06-20T00:14:59.000Z"), NO_ROUTER);
+  await expect.element(page.getByText("This Mac")).toBeVisible();
+  await expect.element(page.getByText("Woke")).not.toBeInTheDocument();
+  await screen.rerender(card(snoozed, "2026-06-20T00:15:00.000Z"));
   await expect.element(page.getByText("Woke")).toBeVisible();
 });
