@@ -6,10 +6,15 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { partitionThreadList } from "@t3tools/client-runtime/state/thread-list";
 import { isAtomCommandInterrupted, settlePromise } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import {
+  GROUP_TAB_JUMP_KEYBINDING_COMMANDS,
+  type EnvironmentId,
+  type ScopedThreadRef,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { memo, useState } from "react";
+import { memo, useEffect, useEffectEvent, useState } from "react";
 
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import {
@@ -27,8 +32,11 @@ import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useS
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
+import { isPreviewFocused } from "../../lib/previewFocus";
+import { isTerminalFocused } from "../../lib/terminalFocus";
 import { readLocalApi } from "../../localApi";
 import { moveChatsToGroup } from "../../sidebarChatGroups";
+import { registerCommands } from "../../shortcuts/dispatcher";
 import {
   useAllEnvironmentShellsBootstrapped,
   useDelegatedUnderParent,
@@ -50,6 +58,39 @@ const NARROW_QUERY = "(max-width: 639.98px)";
 type TabDialog =
   | { readonly kind: "rename"; readonly ref: ScopedThreadRef; readonly title: string }
   | { readonly kind: "move"; readonly ref: ScopedThreadRef };
+
+function GroupTabJumpShortcuts(props: { tabIds: readonly string[]; onOpen: (id: string) => void }) {
+  const jump = useEffectEvent((index: number) => {
+    const id =
+      index === GROUP_TAB_JUMP_KEYBINDING_COMMANDS.length - 1
+        ? props.tabIds.at(-1)
+        : props.tabIds[index];
+    if (id) props.onOpen(id);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- installs the keybinding commands while the strip is on screen
+  useEffect(
+    () =>
+      registerCommands(
+        Object.fromEntries(
+          GROUP_TAB_JUMP_KEYBINDING_COMMANDS.map((command, index) => [
+            command,
+            (event: KeyboardEvent) => {
+              event.preventDefault();
+              event.stopPropagation();
+              jump(index);
+            },
+          ]),
+        ),
+        {
+          capture: true,
+          when: () => !isTerminalFocused() && !isPreviewFocused(),
+          context: () => ({ groupTabsOpen: true }),
+        },
+      ),
+    [],
+  );
+  return null;
+}
 
 function ConnectedGroupTabs(props: {
   environmentId: EnvironmentId;
@@ -265,6 +306,9 @@ function ConnectedGroupTabs(props: {
         onNew={startNew}
         onLabelClick={revealGroup}
       />
+      {tabs.length > 1 ? (
+        <GroupTabJumpShortcuts tabIds={tabs.map((tab) => tab.id)} onOpen={(id) => void open(id)} />
+      ) : null}
       {dialog?.kind === "rename" ? (
         <RenameThreadDialog
           title={dialog.title}
