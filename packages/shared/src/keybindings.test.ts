@@ -363,3 +363,30 @@ describe("extractKeybindingOverrides", () => {
     expect(mergeWithDefaultKeybindings(compactSidebarOverride)).toEqual(standardSidebarOverride);
   });
 });
+
+describe("group tab jump defaults", () => {
+  it("binds mod+1 to mod+9 to the nth group tab on desktop while the strip is open, outside the terminal, the preview and the model picker", () => {
+    const rules = DEFAULT_KEYBINDINGS.filter((rule) => rule.command.startsWith("groupTab.jump."));
+    expect(rules.map((rule) => [rule.command, rule.key, rule.when])).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
+        `groupTab.jump.${n}`,
+        `mod+${n}`,
+        "groupTabsOpen && !terminalFocus && !previewFocus && !modelPickerOpen && isDesktop",
+      ]),
+    );
+  });
+
+  it("lists the group tab jumps after the thread jumps so the open strip takes the key", () => {
+    const commands = DEFAULT_KEYBINDINGS.map((rule) => rule.command);
+    expect(commands.indexOf("groupTab.jump.1")).toBeGreaterThan(commands.indexOf("thread.jump.1"));
+  });
+
+  it("keeps the thread jump defaults on the same keys", () => {
+    const threadJumps = DEFAULT_KEYBINDINGS.filter((rule) =>
+      rule.command.startsWith("thread.jump."),
+    );
+    expect(threadJumps.map((rule) => rule.key)).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `mod+${n}`),
+    );
+  });
+});

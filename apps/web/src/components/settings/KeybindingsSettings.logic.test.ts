@@ -7,7 +7,9 @@ import {
 import { resolveShortcutCommand } from "../../keybindings";
 
 import {
+  buildKeybindingCommandOptions,
   buildKeybindingRows,
+  commandLabel,
   buildWhenVariableOptions,
   filterKeybindingRows,
   keybindingConflictLabels,
@@ -267,5 +269,15 @@ describe("KeybindingsSettings.logic", () => {
         when: "",
       }),
     ).toEqual(["Chat: New Local"]);
+  });
+});
+
+describe("group tab jump commands", () => {
+  it("are labelled by their number in Settings and offered as bindable commands", () => {
+    expect(commandLabel("groupTab.jump.3")).toBe("Group Tab: Jump: 3");
+    expect(commandLabel("groupTab.jump.9")).toBe("Group Tab: Jump: 9");
+    const offered = buildKeybindingCommandOptions([]);
+    expect(offered).toContain("groupTab.jump.1");
+    expect(offered).toContain("groupTab.jump.9");
   });
 });
