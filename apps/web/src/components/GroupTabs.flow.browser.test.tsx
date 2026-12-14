@@ -35,6 +35,28 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
+const shelfProbe = { listed: Infinity, visibleCounts: [] as number[], retries: 0 };
+
+vi.mock(import("~/state/olderSettledShelf"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useOlderSettledShelf: (input) => {
+      const shelf = actual.useOlderSettledShelf(input);
+      if (shelfProbe.listed === Infinity) return shelf;
+      shelfProbe.visibleCounts.push(input.visibleCount);
+      return {
+        ...shelf,
+        isListed: (thread) => Number(thread.id.split("-")[1]) < shelfProbe.listed,
+        failed: input.visibleCount > shelfProbe.listed,
+        retry: () => {
+          shelfProbe.retries += 1;
+        },
+      };
+    },
+  };
+});
+
 const TITLES = ["Spec do catálogo", "Cronograma web", "Kick-off notas", "Status Preview"];
 const SORT_KEY = "t3code:sidebar:chat-sort";
 const retroThreads = (settledIds: readonly string[] = []): FakeThread[] =>
@@ -311,4 +333,30 @@ it("pages older settled sessions with Load more", async () => {
   await userEvent.click(page.getByRole("button", { name: "Load more" }));
   await vi.waitFor(() => expect(rows()).toBe(14));
   expect(page.getByRole("button", { name: "Load more" }).elements()).toHaveLength(0);
+});
+
+it("retries a failed page from Load more without asking for another one", async () => {
+  Object.assign(shelfProbe, { listed: 10, visibleCounts: [], retries: 0 });
+  using _probe = { [Symbol.dispose]: () => Object.assign(shelfProbe, { listed: Infinity }) };
+  const older: FakeThread[] = Array.from({ length: 14 }, (_, index) => ({
+    ...threadWithHistory(`old-${String(index).padStart(2, "0")}`, 1),
+    title: `Old ${index}`,
+    settled: true as const,
+  }));
+  using _env = installFakeEnvironment([...retroThreads(), ...older], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt("/settled");
+  await using _app = app;
+  const rows = () => app.container.querySelectorAll("[data-settled-open]").length;
+  const loadMore = page.getByRole("button", { name: "Load more" });
+  await expect.element(loadMore).toBeVisible();
+  await userEvent.click(loadMore);
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Could not load more");
+  const asked = Math.max(...shelfProbe.visibleCounts);
+  await userEvent.click(loadMore);
+  await vi.waitFor(() => expect(shelfProbe.retries).toBeGreaterThan(0));
+  expect(Math.max(...shelfProbe.visibleCounts)).toBe(asked);
+  expect(rows()).toBe(10);
 });
