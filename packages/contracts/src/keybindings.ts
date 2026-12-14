@@ -20,6 +20,19 @@ export const THREAD_JUMP_KEYBINDING_COMMANDS = [
 ] as const;
 export type ThreadJumpKeybindingCommand = (typeof THREAD_JUMP_KEYBINDING_COMMANDS)[number];
 
+export const GROUP_TAB_JUMP_KEYBINDING_COMMANDS = [
+  "groupTab.jump.1",
+  "groupTab.jump.2",
+  "groupTab.jump.3",
+  "groupTab.jump.4",
+  "groupTab.jump.5",
+  "groupTab.jump.6",
+  "groupTab.jump.7",
+  "groupTab.jump.8",
+  "groupTab.jump.9",
+] as const;
+export type GroupTabJumpKeybindingCommand = (typeof GROUP_TAB_JUMP_KEYBINDING_COMMANDS)[number];
+
 export const MODEL_PICKER_JUMP_KEYBINDING_COMMANDS = [
   "modelPicker.jump.1",
   "modelPicker.jump.2",
@@ -62,6 +75,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "workspace.reopenTab",
   "workspace.focusNext",
   "workspace.focusPrevious",
+  ...GROUP_TAB_JUMP_KEYBINDING_COMMANDS,
   "sidebar.toggle",
   "navigation.back",
   "navigation.forward",
