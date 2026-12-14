@@ -289,6 +289,19 @@ describe("thread navigation helpers", () => {
   });
 });
 
+describe("thread jump hints", () => {
+  const hints = (context: Record<string, boolean>) =>
+    shouldShowThreadJumpHintsForModifiers(event({ metaKey: true }), DEFAULT_RESOLVED_KEYBINDINGS, {
+      platform: "MacIntel",
+      context,
+    });
+
+  it("are not shown while a group strip owns mod+N, and come back without one", () => {
+    assert.isFalse(hints({ isDesktop: true, groupTabsOpen: true }));
+    assert.isTrue(hints({ isDesktop: true, groupTabsOpen: false }));
+  });
+});
+
 describe("group tab jump shortcuts", () => {
   const input = event({ key: "3", metaKey: true });
   const resolveWith = (context: Record<string, boolean>) =>
