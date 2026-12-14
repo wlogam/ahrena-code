@@ -311,7 +311,6 @@ function FolderGroupTabs(props: ChatGroupTabsProps) {
   return <ConnectedGroupTabs {...props} folders={foldersOf(groups)} />;
 }
 
-/** The open session's group as a strip under the chat header; mounted apart so chat renders never wait on it. */
 export const ChatGroupTabs = memo(function ChatGroupTabs(props: ChatGroupTabsProps) {
   const chatGroupsEnabled = useClientSettings((settings) => settings.sidebarChatGroupsEnabled);
   const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);

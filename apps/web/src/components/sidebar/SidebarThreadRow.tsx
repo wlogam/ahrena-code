@@ -667,7 +667,6 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: 
 
 type SidebarThreadRowProps = {
   organizationStatus?: boolean;
-  /** The chat group's name, shown on the row when the list is sorted as one. */
   groupLabel?: string | null;
   search?:
     | {
