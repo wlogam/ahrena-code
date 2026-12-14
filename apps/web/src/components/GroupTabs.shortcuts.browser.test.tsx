@@ -8,6 +8,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { startWorkspaceFocus } from "~/lib/workspaceFocus";
 import { getRouter } from "~/router";
 import {
   CODEX_PROVIDER,
@@ -121,4 +122,25 @@ it("stands aside for mod+N while a terminal has focus, so the key reaches the th
   await userEvent.keyboard("{Meta>}5{/Meta}");
   await vi.waitFor(() => expect(pathOf(router)).toBe(`/${ENVIRONMENT_ID}/mac-1`));
   terminal.remove();
+});
+
+it("puts the strip in the F6 cycle between the sidebar and the conversation, on the open tab", async () => {
+  using _env = environment();
+  const { router, app } = await mountAt("retro-2");
+  await using _app = app;
+  using _focus = { [Symbol.dispose]: startWorkspaceFocus(router) };
+  const strip = page.getByRole("tablist", { name: "Sessions in group Retro" });
+  await expect.element(strip).toBeVisible();
+  const sidebarRow = document.querySelector<HTMLElement>(
+    '[data-workspace-area="sidebar"] [data-sidebar-row]',
+  );
+  sidebarRow?.focus();
+  await userEvent.keyboard("{F6}");
+  await expect.element(strip.getByRole("tab", { name: "Cronograma web" })).toHaveFocus();
+  await userEvent.keyboard("{F6}");
+  await vi.waitFor(() =>
+    expect(document.activeElement?.closest('[data-workspace-area="conversation"]')).not.toBeNull(),
+  );
+  await userEvent.keyboard("{Shift>}{F6}{/Shift}");
+  await expect.element(strip.getByRole("tab", { name: "Cronograma web" })).toHaveFocus();
 });
