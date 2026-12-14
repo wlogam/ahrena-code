@@ -7,10 +7,13 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
+import { useComposerDraftStore } from "~/composerDraftStore";
+import { useTerminalUiStateStore } from "~/terminalUiStateStore";
 import "~/components/ChatView";
 import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import {
+  CLAUDE_PROVIDER,
   CODEX_PROVIDER,
   ENVIRONMENT_ID,
   dispatchedCommands,
@@ -285,10 +288,40 @@ it("does not leave the open session when the group's name is clicked", async () 
   expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-2`);
 });
 
-it("creates a session inside the group from the strip's plus", async () => {
+const newSessionFromStrip = async (app: { container: HTMLElement }, item: string) => {
+  const stripRoot = app.container.ownerDocument.querySelector<HTMLElement>("[data-group-tabs]")!;
+  await userEvent.click(
+    page.elementLocator(stripRoot).getByRole("button", { name: "New chat in group" }),
+  );
+  await userEvent.click(page.getByRole("menuitem", { name: item }));
+};
+const draftProvider = (router: { state: { location: { pathname: string } } }) => {
+  const draftId = path(router).replace("/draft/", "");
+  return useComposerDraftStore.getState().getComposerDraft(draftId as never)?.activeProvider;
+};
+
+it.each([
+  ["Claude session", "claudeAgent"],
+  ["Codex session", "codex"],
+] as const)("creates a %s inside the group from the strip's plus", async (item, provider) => {
   using _env = installFakeEnvironment(retroThreads(), {
     acceptCommands: true,
-    providers: [CODEX_PROVIDER],
+    providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await newSessionFromStrip(app, item);
+  await vi.waitFor(() => expect(path(router)).toMatch(/^\/draft\//));
+  await vi.waitFor(() =>
+    expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(5),
+  );
+  await vi.waitFor(() => expect(draftProvider(router)).toBe(provider));
+});
+
+it("keeps Codex session off when Codex is not installed on the session's environment", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CLAUDE_PROVIDER, { ...CODEX_PROVIDER, installed: false, status: "error" }],
   });
   const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
   await using _app = app;
@@ -296,7 +329,50 @@ it("creates a session inside the group from the strip's plus", async () => {
   await userEvent.click(
     page.elementLocator(stripRoot).getByRole("button", { name: "New chat in group" }),
   );
+  const codex = page.getByRole("menuitem", { name: /Codex session/ });
+  await expect.element(codex).toHaveAttribute("aria-disabled", "true");
+  await expect.element(codex).toHaveTextContent("Codex sessionCodex not installed");
+  await userEvent.click(codex, { force: true });
+  expect(path(router)).toBe(`/${ENVIRONMENT_ID}/retro-1`);
+});
+
+it("opens the terminal drawer of the open session from the strip's plus", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await newSessionFromStrip(app, "Terminal");
+  await vi.waitFor(() =>
+    expect(
+      useTerminalUiStateStore.getState().terminalUiStateByThreadKey[keyOf("retro-1")]?.terminalOpen,
+    ).toBe(true),
+  );
+});
+
+it("gives the group header in the sidebar the same menu, without a terminal", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  const header = app.container.querySelector<HTMLElement>(
+    '[data-sidebar-row="chat-group:retro"]',
+  )!.parentElement!;
+  await userEvent.click(
+    page.elementLocator(header).getByRole("button", { name: "New chat in group" }),
+  );
+  expect(
+    page
+      .getByRole("menuitem")
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(["Claude session", "Codex session"]);
+  await userEvent.click(page.getByRole("menuitem", { name: "Codex session" }));
   await vi.waitFor(() => expect(path(router)).toMatch(/^\/draft\//));
+  await vi.waitFor(() => expect(draftProvider(router)).toBe("codex"));
   await vi.waitFor(() =>
     expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(5),
   );

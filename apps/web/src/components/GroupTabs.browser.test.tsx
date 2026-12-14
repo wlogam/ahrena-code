@@ -116,8 +116,6 @@ it("selects, settles and creates through the callbacks", async () => {
   await userEvent.click(page.getByRole("button", { name: "Settle chat: Status Preview" }));
   expect(handlers.onSettle).toHaveBeenCalledWith("d");
   expect(page.getByRole("button", { name: /^Hide tab/ }).elements()).toHaveLength(0);
-  await userEvent.click(page.getByRole("button", { name: "New chat in group" }));
-  expect(handlers.onNew).toHaveBeenCalledOnce();
   await userEvent.click(page.getByRole("button", { name: "Retro" }));
   expect(handlers.onLabelClick).toHaveBeenCalledOnce();
 });
@@ -313,4 +311,48 @@ it("puts the cards in the slot it is given, outside its own row", async () => {
   expect(slot.querySelector('[role="tablist"]')).not.toBeNull();
   expect(screen.container.querySelector('[role="tablist"]')).toBeNull();
   expect(screen.container.querySelector("[data-group-tabs] button[aria-expanded]")).not.toBeNull();
+});
+
+it("opens a menu from the plus: Claude session first, then Terminal, then Codex session", async () => {
+  await wide();
+  const { props, handlers } = setup();
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  await userEvent.click(page.getByRole("button", { name: "New chat in group" }));
+  const items = page.getByRole("menuitem").elements();
+  expect(items.map((item) => item.textContent)).toEqual([
+    "Claude session",
+    "Terminal",
+    "Codex session",
+  ]);
+  await userEvent.click(page.getByRole("menuitem", { name: "Terminal" }));
+  expect(handlers.onNew).toHaveBeenCalledWith("terminal");
+  await userEvent.click(page.getByRole("button", { name: "New chat in group" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Codex session" }));
+  expect(handlers.onNew).toHaveBeenLastCalledWith("codex");
+});
+
+it("starts a Claude session from Enter on the plus menu's first item", async () => {
+  await wide();
+  const { props, handlers } = setup();
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  page.getByRole("button", { name: "New chat in group" }).element().focus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{Enter}");
+  expect(handlers.onNew).toHaveBeenCalledWith("claude");
+});
+
+it("shows Codex session disabled, with the reason, when the provider is not installed", async () => {
+  await wide();
+  const { props, handlers } = setup({ unavailable: { codex: "Codex not installed" } });
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  await userEvent.click(page.getByRole("button", { name: "New chat in group" }));
+  const codex = page.getByRole("menuitem", { name: /Codex session/ });
+  await expect.element(codex).toHaveAttribute("aria-disabled", "true");
+  await expect.element(codex).toHaveTextContent("Codex session" + "Codex not installed");
+  await userEvent.click(codex, { force: true });
+  expect(handlers.onNew).not.toHaveBeenCalled();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Claude session" }))
+    .not.toHaveAttribute("aria-disabled", "true");
 });
