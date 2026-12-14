@@ -377,7 +377,7 @@ it("shows Codex session disabled, with the reason, when the provider is not inst
   await userEvent.click(page.getByRole("button", { name: "New chat in group" }));
   const codex = page.getByRole("menuitem", { name: /Codex session/ });
   await expect.element(codex).toHaveAttribute("aria-disabled", "true");
-  await expect.element(codex).toHaveTextContent("Codex session" + "Codex not installed");
+  await expect.element(codex).toHaveTextContent("Codex sessionCodex not installed");
   await userEvent.click(codex, { force: true });
   expect(handlers.onNew).not.toHaveBeenCalled();
   await expect
