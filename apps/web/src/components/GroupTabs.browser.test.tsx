@@ -211,6 +211,34 @@ it("lists the tabs that do not fit and inherits their alert, with no hidden-tabs
   await expect.element(page.getByText(/Hidden in this strip/)).not.toBeInTheDocument();
 });
 
+it("keeps the strip out of the desktop drag region only while it scrolls", async () => {
+  await wide();
+  const tabs: GroupTabItem[] = Array.from({ length: 9 }, (_, index) => ({
+    id: `t${index}`,
+    title: `Sessão número ${index}`,
+  }));
+  const container = document.createElement("div");
+  container.style.width = "560px";
+  document.body.append(container);
+  const { props } = setup({ tabs, activeId: "t0" });
+  await using _screen = await render(<GroupTabs {...props} />, {
+    ...NO_ROUTER_PROPS_ONLY_STRIP,
+    container,
+  });
+  const list = page.getByRole("tablist", { name: "Sessions in group Retro" });
+  await expect.element(page.getByRole("button", { name: "Scroll tabs right" })).toBeVisible();
+  await expect.element(list).toHaveAttribute("data-drag-region-clipped-no-drag");
+});
+
+it("leaves the strip in the desktop drag region when every tab fits", async () => {
+  await wide();
+  const { props } = setup();
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  const list = page.getByRole("tablist", { name: "Sessions in group Retro" });
+  await expect.element(list).toBeVisible();
+  await expect.element(list).not.toHaveAttribute("data-drag-region-clipped-no-drag");
+});
+
 it("becomes a selector under 640px that flags another session needing an answer", async () => {
   await page.viewport(600, 800);
   const { props, handlers } = setup();

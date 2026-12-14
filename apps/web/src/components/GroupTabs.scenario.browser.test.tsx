@@ -257,3 +257,20 @@ it("keeps the origin badge of a delegated session beside the tabs", async () => 
     .toBeVisible();
   await expect.element(page.getByText(/^From /)).toBeVisible();
 });
+
+it("returns focus to the thread actions when a rename opened from them ends with Escape", async () => {
+  using _cards = cardsStorage();
+  using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt("retro-1");
+  await using _app = app;
+  const actions = page.getByRole("button", { name: "Thread actions for Spec do catálogo" });
+  await userEvent.click(actions);
+  await userEvent.click(page.getByRole("menuitem", { name: "Rename thread" }));
+  await expect.element(page.getByRole("textbox", { name: "Thread title" })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("textbox", { name: "Thread title" })).not.toBeInTheDocument();
+  await expect.element(actions).toHaveFocus();
+});
