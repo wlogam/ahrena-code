@@ -403,3 +403,20 @@ it("retries a failed page from Load more without asking for another one", async 
   expect(Math.max(...shelfProbe.visibleCounts)).toBe(asked);
   expect(rows()).toBe(10);
 });
+
+it("hides the Settled sessions link from the sidebar footer when its navigation entry is off", async () => {
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  localStorage.setItem("t3code.hiddenNavigationEntries", JSON.stringify(["settled"]));
+  using _storage = {
+    [Symbol.dispose]: () => localStorage.removeItem("t3code.hiddenNavigationEntries"),
+  };
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  await expect.element(page.getByRole("button", { name: "Settings" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Settled sessions" }))
+    .not.toBeInTheDocument();
+});
