@@ -1,5 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import type { useGT } from "gt-react";
 import {
   AlarmClockIcon,
@@ -14,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "~/lib/utils";
+import { parseTimestampDate } from "../../timestampFormat";
 
 export const TOP_STATUS_ICONS = {
   connection: UnplugIcon,
@@ -30,6 +34,24 @@ export const TOP_STATUS_ICONS = {
 export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
   const Icon = TOP_STATUS_ICONS[props.icon];
   return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+}
+
+export function resolveThreadStatusSignals(
+  thread: EnvironmentThreadShell,
+  lastVisitedAt: string | undefined,
+  wokeAt: string | null,
+) {
+  const visited = { ...thread, lastVisitedAt };
+  const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
+  const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
+  return {
+    status: resolveThreadListRowStatus(visited),
+    isUnread: hasUnseenCompletion(visited),
+    isWoke:
+      wokeAtDate !== null &&
+      (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
+      thread.settledOverride !== "settled",
+  };
 }
 
 type TopStatusInput = {

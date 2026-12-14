@@ -90,18 +90,18 @@ import {
   useEnvironmentScope,
   useEnvironmentScopeDenied,
 } from "../../state/session";
-import { formatRelativeTime, parseTimestampDate } from "../../timestampFormat";
+import { formatRelativeTime } from "../../timestampFormat";
 import type { SidebarThreadSummary } from "../../types";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { resolveThreadTopStatus, TopStatusIcon } from "./threadTopStatus";
 import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-  shouldRecedeThreadListRow,
-} from "@t3tools/client-runtime/state/thread-status";
+  resolveThreadStatusSignals,
+  resolveThreadTopStatus,
+  TopStatusIcon,
+} from "./threadTopStatus";
+import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,
@@ -890,14 +890,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
-  const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
-  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
-  const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
-  const wokeAtDate = props.wokeAt === null ? null : parseTimestampDate(props.wokeAt);
-  const isWoke =
-    wokeAtDate !== null &&
-    (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
-    thread.settledOverride !== "settled";
+  const { status, isUnread, isWoke } = resolveThreadStatusSignals(
+    thread,
+    lastVisitedAt,
+    props.wokeAt,
+  );
   const shouldRecede = shouldRecedeThreadListRow({
     status,
     isUnread,

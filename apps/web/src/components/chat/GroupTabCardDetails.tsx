@@ -1,16 +1,20 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-} from "@t3tools/client-runtime/state/thread-status";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { memo } from "react";
 
 import { cn } from "~/lib/utils";
+import { useUiStateStore } from "../../uiStateStore";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ThreadCoordinator } from "../sidebar/ThreadCoordinator";
-import { resolveThreadTopStatus, TopStatusIcon } from "../sidebar/threadTopStatus";
+import {
+  resolveThreadStatusSignals,
+  resolveThreadTopStatus,
+  TopStatusIcon,
+} from "../sidebar/threadTopStatus";
 
 export const GroupTabCardDetails = memo(function GroupTabCardDetails(props: {
   thread: EnvironmentThreadShell;
@@ -20,12 +24,18 @@ export const GroupTabCardDetails = memo(function GroupTabCardDetails(props: {
 }) {
   const gt = useGT();
   const { thread } = props;
-  const topStatus = resolveThreadTopStatus(gt, {
+  const localLastVisitedAt = useUiStateStore(
+    (state) =>
+      state.threadLastVisitedAtById[
+        scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
+      ],
+  );
+  const signals = resolveThreadStatusSignals(
     thread,
-    status: resolveThreadListRowStatus(thread),
-    isWoke: false,
-    isUnread: hasUnseenCompletion(thread),
-  });
+    resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
+    threadWokeAt(thread, { now: new Date().toISOString() }),
+  );
+  const topStatus = resolveThreadTopStatus(gt, { thread, ...signals });
   return (
     <>
       <span className="flex min-w-0 items-center gap-2 text-xs text-secondary-label">

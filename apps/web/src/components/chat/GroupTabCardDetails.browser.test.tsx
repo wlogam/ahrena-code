@@ -19,7 +19,7 @@ const completed = (overrides: Parameters<typeof makeThreadFixture>[0] = {}) =>
     environmentId: ENVIRONMENT,
     id: THREAD,
     runtime: {
-      status: "stopped",
+      status: "completed",
       activeRunId: null,
       providerInstanceId: ProviderInstanceId.make("codex"),
       providerName: "codex",
