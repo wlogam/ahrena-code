@@ -197,12 +197,9 @@ it("keeps the header one row tall and shows a tab's project, machine and agent o
   expect(document.querySelector("[data-group-cards]")).toBeNull();
   expect(localStorage.getItem("t3code:group-tabs:expanded")).toBeNull();
   await userEvent.hover(strip.getByRole("tab", { name: /Cronograma web/ }));
-  await expect.element(page.getByText("Render scenarios"), { timeout: 3_000 }).toBeVisible();
-  const hover = page
-    .getByText("Render scenarios")
-    .element()
-    .closest('[data-slot="tooltip-popup"]')!;
-  const hoverText = hover.textContent ?? "";
+  const hover = () => document.querySelector('[data-slot="tooltip-popup"]');
+  await vi.waitFor(() => expect(hover()).not.toBeNull(), { timeout: 3_000 });
+  const hoverText = hover()?.textContent ?? "";
   for (const part of ["Cronograma web", "render", "Ahrena", "Render scenarios"]) {
     expect(hoverText).toContain(part);
   }

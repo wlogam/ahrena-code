@@ -24,7 +24,6 @@ function setup(overrides: Partial<GroupTabsProps> = {}) {
     onRename: vi.fn(),
     onMove: vi.fn(),
     onNew: vi.fn(),
-    onLabelClick: vi.fn(),
   };
   const props: GroupTabsProps = {
     label: "Retro",

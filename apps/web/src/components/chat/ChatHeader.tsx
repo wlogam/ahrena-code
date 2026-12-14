@@ -105,7 +105,6 @@ export const ChatHeader = memo(function ChatHeader({
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
-  const [cardsSlot, setCardsSlot] = useState<HTMLElement | null>(null);
   const [collapseParentTitle, setCollapseParentTitle] = useState(false);
   const activeThreadRef = scopeThreadRef(activeThreadEnvironmentId, activeThreadId);
   const canOperateThread = useEnvironmentScope(
@@ -374,104 +373,100 @@ export const ChatHeader = memo(function ChatHeader({
     </SharedTooltipTrigger>
   ) : null;
   return (
-    <>
-      <div
-        ref={breadcrumbContainerRef}
-        className={cn(
-          "flex min-h-[var(--workspace-topbar-height)] min-w-0 flex-1 items-center gap-2 sm:gap-3",
-          rightPanelOpen ? "pr-10" : "pr-24",
-        )}
-        onContextMenu={handleHeaderContextMenu}
+    <div
+      ref={breadcrumbContainerRef}
+      className={cn(
+        "flex min-h-[var(--workspace-topbar-height)] min-w-0 flex-1 items-center gap-2 sm:gap-3",
+        rightPanelOpen ? "pr-10" : "pr-24",
+      )}
+      onContextMenu={handleHeaderContextMenu}
+    >
+      <WorkspaceBreadcrumb
+        ariaLabel={gt`Thread breadcrumb`}
+        className="flex-1 overflow-clip [overflow-clip-margin:2px]"
       >
-        <WorkspaceBreadcrumb
-          ariaLabel={gt`Thread breadcrumb`}
-          className="flex-1 overflow-clip [overflow-clip-margin:2px]"
-        >
-          {activeProject ? (
-            <>
-              <WorkspaceBreadcrumbItem className="shrink">
-                <SharedTooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-label={gt`New thread in ${{ project: activeProjectName }}`}
-                      onClick={onNewThreadInProject}
-                      className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    />
-                  }
-                  label={
-                    <>
-                      <T>
-                        New thread in <Var>{activeProjectName}</Var>
-                      </T>
-                    </>
-                  }
-                >
-                  <ProjectFavicon project={activeProject} className="size-3.5" />
-                  <MiddleTruncate
-                    data-slot="workspace-breadcrumb-text"
-                    value={activeProjectName ?? ""}
-                    showTitle={false}
-                    variant="cap-aligned"
+        {activeProject ? (
+          <>
+            <WorkspaceBreadcrumbItem className="shrink">
+              <SharedTooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={gt`New thread in ${{ project: activeProjectName }}`}
+                    onClick={onNewThreadInProject}
+                    className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   />
-                </SharedTooltipTrigger>
-              </WorkspaceBreadcrumbItem>
-              <WorkspaceBreadcrumbSeparator>
-                <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
-              </WorkspaceBreadcrumbSeparator>
-            </>
-          ) : null}
-          {parentThreadLink ? (
-            <>
-              <WorkspaceBreadcrumbItem>
-                <SharedTooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-label={gt`Open parent thread: ${{ title: parentThreadLink.title }}`}
-                      onClick={() => onOpenThread(parentThreadLink.threadId)}
-                      className="inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    />
-                  }
-                  label={parentThreadLink.title}
+                }
+                label={
+                  <>
+                    <T>
+                      New thread in <Var>{activeProjectName}</Var>
+                    </T>
+                  </>
+                }
+              >
+                <ProjectFavicon project={activeProject} className="size-3.5" />
+                <MiddleTruncate
+                  data-slot="workspace-breadcrumb-text"
+                  value={activeProjectName ?? ""}
+                  showTitle={false}
+                  variant="cap-aligned"
+                />
+              </SharedTooltipTrigger>
+            </WorkspaceBreadcrumbItem>
+            <WorkspaceBreadcrumbSeparator>
+              <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
+            </WorkspaceBreadcrumbSeparator>
+          </>
+        ) : null}
+        {parentThreadLink ? (
+          <>
+            <WorkspaceBreadcrumbItem>
+              <SharedTooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={gt`Open parent thread: ${{ title: parentThreadLink.title }}`}
+                    onClick={() => onOpenThread(parentThreadLink.threadId)}
+                    className="inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  />
+                }
+                label={parentThreadLink.title}
+              >
+                <WorkspaceBreadcrumbText
+                  aria-hidden
+                  className={collapseParentTitle ? "w-0" : undefined}
                 >
-                  <WorkspaceBreadcrumbText
-                    aria-hidden
-                    className={collapseParentTitle ? "w-0" : undefined}
-                  >
-                    {parentThreadLink.title}
-                  </WorkspaceBreadcrumbText>
-                  {collapseParentTitle ? (
-                    <span aria-hidden data-parent-breadcrumb-ellipsis>
-                      ...
-                    </span>
-                  ) : null}
-                </SharedTooltipTrigger>
-              </WorkspaceBreadcrumbItem>
-              <WorkspaceBreadcrumbSeparator>
-                <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
-              </WorkspaceBreadcrumbSeparator>
+                  {parentThreadLink.title}
+                </WorkspaceBreadcrumbText>
+                {collapseParentTitle ? (
+                  <span aria-hidden data-parent-breadcrumb-ellipsis>
+                    ...
+                  </span>
+                ) : null}
+              </SharedTooltipTrigger>
+            </WorkspaceBreadcrumbItem>
+            <WorkspaceBreadcrumbSeparator>
+              <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
+            </WorkspaceBreadcrumbSeparator>
+          </>
+        ) : null}
+        <ChatGroupTabs
+          environmentId={activeThreadEnvironmentId}
+          threadId={activeThreadId}
+          title={activeThreadTitle}
+          fallback={titleItem}
+          showFallback={isRenamingTitle}
+          actions={
+            <>
+              {linkOriginBadge}
+              {threadActions}
             </>
-          ) : null}
-          <ChatGroupTabs
-            environmentId={activeThreadEnvironmentId}
-            threadId={activeThreadId}
-            title={activeThreadTitle}
-            fallback={titleItem}
-            showFallback={isRenamingTitle}
-            cardsSlot={cardsSlot}
-            actions={
-              <>
-                {linkOriginBadge}
-                {threadActions}
-              </>
-            }
-            onNewTerminal={onNewTerminal}
-          />
-        </WorkspaceBreadcrumb>
-        {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
-      </div>
-      <div ref={setCardsSlot} className="basis-full empty:hidden" />
-    </>
+          }
+          onNewTerminal={onNewTerminal}
+        />
+      </WorkspaceBreadcrumb>
+      {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
+    </div>
   );
 });

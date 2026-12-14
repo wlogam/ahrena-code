@@ -9,6 +9,7 @@ import { cn } from "~/lib/utils";
 import { useUiStateStore } from "../../uiStateStore";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { ThreadHoverCard } from "../ThreadHoverCard";
 import { ThreadCoordinator } from "../sidebar/ThreadCoordinator";
 import {
   resolveThreadStatusSignals,
@@ -38,36 +39,27 @@ export const GroupTabCardDetails = memo(function GroupTabCardDetails(props: {
   );
   const topStatus = resolveThreadTopStatus(gt, { thread, ...signals });
   return (
-    <>
-      <span className="flex min-w-0 items-center gap-2 text-xs text-secondary-label">
-        {props.projectLabel ? <span className="truncate">{props.projectLabel}</span> : null}
-        <ThreadCoordinator thread={thread} />
-      </span>
-      <span className="flex min-w-0 items-center justify-between gap-2 text-xs">
-        {props.environmentLabel ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-secondary-label">
-            <EnvironmentMachineIcon
-              aria-hidden
-              kind={props.machine}
-              className="size-3.5 shrink-0 text-icon-muted"
-            />
-            <span className="truncate">{props.environmentLabel}</span>
-          </span>
-        ) : (
-          <span />
-        )}
-        {topStatus ? (
-          <span
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1 font-medium",
-              topStatus.className,
-            )}
-          >
-            <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
-            {topStatus.label}
-          </span>
-        ) : null}
-      </span>
-    </>
+    <ThreadHoverCard title={thread.title}>
+      {props.projectLabel ? (
+        <div className="min-w-0 truncate text-foreground/75">{props.projectLabel}</div>
+      ) : null}
+      <ThreadCoordinator thread={thread} />
+      {props.environmentLabel ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <EnvironmentMachineIcon
+            aria-hidden
+            kind={props.machine}
+            className="size-3 shrink-0 stroke-muted-foreground"
+          />
+          <div className="min-w-0 truncate text-foreground/75">{props.environmentLabel}</div>
+        </div>
+      ) : null}
+      {topStatus ? (
+        <div className={cn("flex min-w-0 items-center gap-2 font-medium", topStatus.className)}>
+          <TopStatusIcon icon={topStatus.icon} className="size-3 shrink-0" />
+          {topStatus.label}
+        </div>
+      ) : null}
+    </ThreadHoverCard>
   );
 });

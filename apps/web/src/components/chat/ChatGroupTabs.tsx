@@ -14,7 +14,6 @@ import {
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import * as Schema from "effect/Schema";
 import { memo, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
@@ -28,7 +27,6 @@ import {
 } from "../../groupTabs";
 import { undoLatestThreadAction } from "../../hooks/showThreadUndoNotice";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   resolveNewSessionModelSelection,
   useNewSessionUnavailable,
@@ -61,14 +59,12 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { GroupTabs } from "../GroupTabs";
 import { WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { GroupTabCardDetails } from "./GroupTabCardDetails";
-import { sidebarFolderRowId } from "../sidebar/SidebarProjectFolderHeader";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { MoveToGroupDialog, RenameThreadDialog } from "./GroupTabDialogs";
 
 const threadKeyOf = (thread: { readonly environmentId: EnvironmentId; readonly id: ThreadId }) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 const NARROW_QUERY = "(max-width: 639.98px)";
-const CARDS_EXPANDED_KEY = "t3code:group-tabs:expanded";
 
 type TabDialog =
   | { readonly kind: "rename"; readonly ref: ScopedThreadRef; readonly title: string }
@@ -117,7 +113,6 @@ function ConnectedGroupTabs(props: {
   fallback: ReactNode;
   showFallback: boolean;
   actions: ReactNode;
-  cardsSlot: HTMLElement | null;
   onNewTerminal?: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -143,7 +138,6 @@ function ConnectedGroupTabs(props: {
     reportFailure: false,
   });
   const unavailableOf = useNewSessionUnavailable();
-  const [expanded, setExpanded] = useLocalStorage(CARDS_EXPANDED_KEY, false, Schema.Boolean);
   const environments = useEnvironmentIdentities();
   const machines = useEnvironmentMachines();
   const [settling, setSettling] = useState<ReadonlySet<string>>(new Set());
@@ -325,14 +319,6 @@ function ConnectedGroupTabs(props: {
       }));
     });
   };
-  const revealGroup = () => {
-    const rowId =
-      view.kind === "chat" ? `chat-group:${view.groupId}` : sidebarFolderRowId(view.groupId);
-    const row = document.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(rowId)}"]`);
-    row?.scrollIntoView({ block: "nearest" });
-    row?.focus({ preventScroll: true });
-  };
-
   const renderDetails = (id: string) => {
     const thread = threads.find((candidate) => threadKeyOf(candidate) === id);
     if (!thread) return null;
@@ -357,9 +343,6 @@ function ConnectedGroupTabs(props: {
     <>
       <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
         <GroupTabs
-          expanded={expanded}
-          onExpandedChange={setExpanded}
-          cardsSlot={props.cardsSlot}
           renderDetails={renderDetails}
           actions={props.actions}
           label={view.label}
@@ -381,7 +364,6 @@ function ConnectedGroupTabs(props: {
                 ),
               }
             : {})}
-          onLabelClick={revealGroup}
         />
       </WorkspaceBreadcrumbItem>
       {tabs.length > 1 ? (
@@ -431,7 +413,6 @@ interface ChatGroupTabsProps {
   readonly fallback: ReactNode;
   readonly showFallback: boolean;
   readonly actions: ReactNode;
-  readonly cardsSlot: HTMLElement | null;
   readonly onNewTerminal?: (() => void) | undefined;
 }
 
