@@ -2,6 +2,7 @@ import "../index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -164,6 +165,35 @@ it("shows the project folder's strip for a session outside every chat group", as
   expect(folderStrip.getByRole("tab", { name: "Spec do catálogo" }).elements()).toHaveLength(0);
 });
 
+it("orders the folder strip like the sidebar's Ungrouped list when chat groups are on", async () => {
+  const at = (name: string, extra: Partial<FakeThread>): FakeThread => ({
+    ...threadWithHistory(name, 1),
+    title: name,
+    ...extra,
+  });
+  using _env = installFakeEnvironment(
+    [
+      ...retroThreads(),
+      at("sent-late", { sentAt: DateTime.makeUnsafe("2026-03-17T19:20:00.000Z") }),
+      at("returned-late", { returnedAt: DateTime.makeUnsafe("2026-03-17T19:50:00.000Z") }),
+    ],
+    { acceptCommands: true, providers: [CODEX_PROVIDER] },
+  );
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/sent-late`);
+  await using _app = app;
+  const folderStrip = page.getByRole("tablist", { name: "Sessions in group render" });
+  await expect.element(folderStrip.getByRole("tab", { name: "sent-late" })).toBeVisible();
+  const tabs = folderStrip
+    .getByRole("tab")
+    .elements()
+    .map((tab) => tab.textContent?.trim());
+  const rows = [...app.container.querySelectorAll("[data-sidebar-row]")]
+    .map((row) => row.getAttribute("data-sidebar-row") ?? "")
+    .filter((id) => id.endsWith(":sent-late") || id.endsWith(":returned-late"))
+    .map((id) => id.split(":").at(-1));
+  expect(tabs).toEqual(rows);
+});
+
 it("closing a tab that is not the open one leaves the open session alone", async () => {
   using _env = installFakeEnvironment(retroThreads(), {
     acceptCommands: true,
@@ -292,6 +322,19 @@ it("shows Settled sessions from the footer, filtered by group, and unsettles a r
   await expect.element(page.getByRole("heading", { name: "Retro · 1" })).toBeVisible();
   expect(path(router)).toBe("/settled");
   await expect.element(page.getByText("Unsettled,")).toBeVisible();
+});
+
+it("files a settled session outside every chat group under its project folder", async () => {
+  using _env = installFakeEnvironment(
+    [
+      ...retroThreads(),
+      { ...threadWithHistory("free-s", 1), title: "Loose settled", settled: true },
+    ],
+    { acceptCommands: true, providers: [CODEX_PROVIDER] },
+  );
+  const { app } = await mountAt("/settled");
+  await using _app = app;
+  await expect.element(page.getByRole("heading", { name: "render · 1" })).toBeVisible();
 });
 
 it("opens a settled session from its row and shows the empty state when none is settled", async () => {

@@ -239,6 +239,8 @@ export interface FakeThread {
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
   readonly olderSettled?: true;
   readonly settled?: true;
+  readonly sentAt?: DateTime.Utc;
+  readonly returnedAt?: DateTime.Utc;
   /** Makes this a thread whose snooze has ended, which the sidebar marks Woke until it is visited. */
   readonly woke?: true;
   /** Makes this a thread deleted on the server: the shell leaves it out and its detail says so. */
@@ -294,6 +296,8 @@ const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSub
 
 const omitSettled = ({
   settled: _settled,
+  sentAt: _sentAt,
+  returnedAt: _returnedAt,
   olderSettled: _older,
   ...rest
 }: FakeThread): FakeThread => rest;
@@ -336,6 +340,8 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: AT,
+    ...(thread.sentAt ? { latestUserAuthoredMessageAt: thread.sentAt } : {}),
+    ...(thread.returnedAt ? { unsettledAt: thread.returnedAt } : {}),
     hasActionableProposedPlan: false,
     itemCount: thread.items.length,
     visibleItemCount: thread.items.length,
