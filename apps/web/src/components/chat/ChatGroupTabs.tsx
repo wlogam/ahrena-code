@@ -35,6 +35,7 @@ import {
   type NewSessionKind,
 } from "../../hooks/useNewSession";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useSnoozeWakeClock } from "../Sidebar.logic";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { useThreadActions } from "../../hooks/useThreadActions";
@@ -135,6 +136,7 @@ function ConnectedGroupTabs(props: {
   const shellsReady = useAllEnvironmentShellsBootstrapped();
   const draftSessions = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
   const minute = useNowMinute();
+  const snoozeWakeClock = useSnoozeWakeClock(threads);
   const handleNewThread = useNewThreadHandler();
   const { settleThread, unsettleThreadWithUndo, archiveThread } = useThreadActions();
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
@@ -346,6 +348,7 @@ function ConnectedGroupTabs(props: {
             ?.label ?? null
         }
         machine={machines.get(thread.environmentId) ?? "server"}
+        now={new Date(snoozeWakeClock).toISOString()}
       />
     );
   };

@@ -21,6 +21,7 @@ export const GroupTabCardDetails = memo(function GroupTabCardDetails(props: {
   projectLabel: string | null;
   environmentLabel: string | null;
   machine: EnvironmentMachineKind;
+  now: string;
 }) {
   const gt = useGT();
   const { thread } = props;
@@ -33,7 +34,7 @@ export const GroupTabCardDetails = memo(function GroupTabCardDetails(props: {
   const signals = resolveThreadStatusSignals(
     thread,
     resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
-    threadWokeAt(thread, { now: new Date().toISOString() }),
+    threadWokeAt(thread, { now: props.now }),
   );
   const topStatus = resolveThreadTopStatus(gt, { thread, ...signals });
   return (
