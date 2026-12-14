@@ -111,6 +111,7 @@ export function ChatStatusTabs(props: {
   value: ChatStatusFilter;
   onChange: (value: ChatStatusFilter) => void;
   threads: readonly EnvironmentThreadShell[];
+  settledCount: number;
   now: string;
   sort?: ChatListSort;
   onSortChange?: (value: ChatListSort) => void;
@@ -120,8 +121,11 @@ export function ChatStatusTabs(props: {
   const keys = ["all", "attention", "working"] as const;
   const moreKeys = ["snoozed", "settled", "idle", "problem"] as const;
   const moreSelected = moreKeys.some((key) => key === props.value);
-  const countFor = (key: Exclude<ChatStatusFilter, "settled">) =>
-    props.threads.filter((thread) => key === "all" || chatStatus(thread, props.now) === key).length;
+  const countFor = (key: ChatStatusFilter) =>
+    key === "settled"
+      ? props.settledCount
+      : props.threads.filter((thread) => key === "all" || chatStatus(thread, props.now) === key)
+          .length;
   return (
     <div className="mx-2 mb-2 pt-2">
       <div className="flex min-w-0 items-center gap-1">
@@ -192,11 +196,9 @@ export function ChatStatusTabs(props: {
                     <span className="flex items-center gap-2">
                       <Icon aria-hidden />
                       <span>{labels[key]}</span>
-                      {key === "settled" ? null : (
-                        <span className="ml-auto pl-3 text-2xs tabular-nums text-muted-foreground">
-                          {countFor(key)}
-                        </span>
-                      )}
+                      <span className="ml-auto pl-3 text-2xs tabular-nums text-muted-foreground">
+                        {countFor(key)}
+                      </span>
                     </span>
                   </MenuRadioItem>
                 );

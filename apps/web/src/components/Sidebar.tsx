@@ -571,6 +571,7 @@ function useSidebarThreads(input: {
   });
   useOlderSettledShelfGrowth(olderSettledShelf, shelves.listedSettledThreads);
   const {
+    settledCount,
     hiddenSettledCount,
     renderedSettledThreads,
     visibleSnoozedThreads,
@@ -688,6 +689,7 @@ function useSidebarThreads(input: {
       ),
     ),
     olderSettledShelf,
+    settledCount,
     hiddenSettledCount,
     showMoreSettled: () =>
       setSettledTail((current) => ({
@@ -1459,6 +1461,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadByKey,
     settledThreadKeys,
     olderSettledShelf,
+    settledCount,
     hiddenSettledCount,
     showMoreSettled,
     snoozedThreadKeys,
@@ -3685,6 +3688,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   value={chatStatusFilter}
                   onChange={setChatStatusFilter}
                   threads={organizationThreads}
+                  settledCount={settledCount}
                   now={chatGroupsNow}
                   sort={chatSort}
                   onSortChange={setChatSort}
