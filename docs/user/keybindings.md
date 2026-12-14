@@ -85,7 +85,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.stop`: Interrupts the running turn (unbound by default).
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
-- `groupTab.jump.1`–`groupTab.jump.9` (`mod+1`–`mod+9` on desktop): While a group's tab strip is on screen, go to its nth tab; `groupTab.jump.9` goes to the last one. A number past the last tab does nothing. With no strip on screen, `mod+1`–`mod+9` keep jumping to the nth thread in the sidebar. On web they are unbound by default, like the thread jumps.
+- `groupTab.jump.1`–`groupTab.jump.9` (`mod+1`–`mod+9` on desktop): While a group's tab strip is on screen, go to its nth tab, except while the terminal or preview has focus (those keys belong to them); `groupTab.jump.9` goes to the last one. The sidebar's number badges are hidden while the strip is on screen. A number past the last tab does nothing. With no strip on screen, `mod+1`–`mod+9` keep jumping to the nth thread in the sidebar. On web they are unbound by default, like the thread jumps.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
 - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
 
