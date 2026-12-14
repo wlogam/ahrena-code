@@ -8239,6 +8239,9 @@
     "."
   ],
   "d71a78d5a0b8045d": "Uzyskaj pomoc",
+  "455a2f9c01261a0f": "Sesja Claude",
+  "e656320ba55dca04": "Terminal",
+  "88b379a35ad4bfe1": "Sesja Codex",
   "b9e49ec03efc8383": "Brak aktywnego wątku",
   "fc7b51a6f2a86236": "Wybierz wątek do kontynuacji",
   "7543807a82fa9ccd": "Wybierz istniejący wątek lub utwórz nowy, aby zacząć.",
@@ -8549,7 +8552,6 @@
   "e16e8202786b7d0a": "Wznów dźwięk karty",
   "b9a80f392159f169": "Wycisz kartę",
   "4aade0e144617518": "Przeglądarka",
-  "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Pliki",
   "40fbe6a49d8e0c2b": "Diff",
   "3b14d39c5094189f": "Powiązane elementy",
@@ -9892,6 +9894,10 @@
     ["error"],
     " Pojawi się na pasku bocznym, gdy ten klient nadrobi opóźnienie."
   ],
+  "79af6bf3a4ff1279": "Claude nie jest zainstalowany",
+  "0f461e78ff95da4f": "Claude niedostępny",
+  "56966533b704eff2": "Codex nie jest zainstalowany",
+  "b36c98e90f6a99e9": "Codex niedostępny",
   "a328c10e70989481": "Ahrena Code nie mógł dodać projektu.",
   "fb68ae7ea4686b5e": "Połącz wybrane środowisko i spróbuj ponownie.",
   "12c17fc60b42a941": ["Połącz ", ["environment"], " i spróbuj ponownie."],

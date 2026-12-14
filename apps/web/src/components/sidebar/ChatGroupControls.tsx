@@ -29,7 +29,19 @@ import {
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Dialog, DialogPopup, DialogTitle, DialogDescription, DialogFooter } from "../ui/dialog";
-import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuRadioGroup, MenuRadioItem } from "../ui/menu";
+import {
+  Menu,
+  MenuTrigger,
+  MenuPopup,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+} from "../ui/menu";
+import { NewSessionMenuItems } from "../NewSessionMenu";
+import { useNewSessionUnavailable, type NewSessionProvider } from "../../hooks/useNewSession";
 import { cn, randomUUID } from "../../lib/utils";
 
 const icons = {
@@ -290,10 +302,11 @@ export function ChatGroupHeader(props: {
   expanded: boolean;
   now: string;
   projects: readonly { ref: ScopedProjectRef; label: string }[];
-  onNewThread: (project: ScopedProjectRef) => void;
+  onNewThread: (project: ScopedProjectRef, kind: NewSessionProvider) => void;
   onOpenLatest: () => void;
 }) {
   const gt = useGT();
+  const unavailableOf = useNewSessionUnavailable();
   const labels = useChatStatusLabels();
   const [editing, setEditing] = useState(false);
   const { setNodeRef, isOver } = useDroppable({
@@ -378,14 +391,33 @@ export function ChatGroupHeader(props: {
             <PlusIcon />
           </MenuTrigger>
           <MenuPopup>
-            {props.projects.map((project) => (
-              <MenuItem
-                key={`${project.ref.environmentId}:${project.ref.projectId}`}
-                onClick={() => props.onNewThread(project.ref)}
-              >
-                {project.label}
-              </MenuItem>
-            ))}
+            {props.projects.length === 1 ? (
+              <NewSessionMenuItems
+                terminal={false}
+                unavailable={unavailableOf(
+                  props.projects[0]!.ref.environmentId,
+                  props.projects[0]!.ref.projectId,
+                )}
+                onSelect={(kind) => {
+                  if (kind !== "terminal") props.onNewThread(props.projects[0]!.ref, kind);
+                }}
+              />
+            ) : (
+              props.projects.map((project) => (
+                <MenuSub key={`${project.ref.environmentId}:${project.ref.projectId}`}>
+                  <MenuSubTrigger>{project.label}</MenuSubTrigger>
+                  <MenuSubPopup>
+                    <NewSessionMenuItems
+                      terminal={false}
+                      unavailable={unavailableOf(project.ref.environmentId, project.ref.projectId)}
+                      onSelect={(kind) => {
+                        if (kind !== "terminal") props.onNewThread(project.ref, kind);
+                      }}
+                    />
+                  </MenuSubPopup>
+                </MenuSub>
+              ))
+            )}
           </MenuPopup>
         </Menu>
       ) : null}

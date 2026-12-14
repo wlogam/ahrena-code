@@ -20,10 +20,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import type { NewSessionKind, NewSessionUnavailable } from "../hooks/useNewSession";
 import { observeResize } from "~/lib/observeResize";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/button";
+import { NewSessionMenuItems } from "./NewSessionMenu";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
 
 export interface GroupTabItem {
@@ -49,7 +51,8 @@ export interface GroupTabsProps {
   readonly onArchive: (id: string) => void;
   readonly onRename: (id: string) => void;
   readonly onMove: (id: string) => void;
-  readonly onNew: () => void;
+  readonly onNew: (kind: NewSessionKind) => void;
+  readonly unavailable?: NewSessionUnavailable;
   readonly onLabelClick: () => void;
   readonly expanded?: boolean;
   readonly onExpandedChange?: (expanded: boolean) => void;
@@ -573,14 +576,16 @@ function GroupTabStrip(props: GroupTabsProps) {
             </>
           )}
         </div>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={gt`New chat in group`}
-          onClick={props.onNew}
-        >
-          <PlusIcon />
-        </Button>
+        <Menu>
+          <MenuTrigger
+            render={<Button variant="ghost" size="icon-xs" aria-label={gt`New chat in group`} />}
+          >
+            <PlusIcon />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <NewSessionMenuItems onSelect={props.onNew} unavailable={props.unavailable} />
+          </MenuPopup>
+        </Menu>
         {props.actions}
         <TabActionsMenu
           target={menuTarget}

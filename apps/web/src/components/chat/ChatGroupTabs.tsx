@@ -29,6 +29,11 @@ import {
 import { undoLatestThreadAction } from "../../hooks/showThreadUndoNotice";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import {
+  resolveNewSessionModelSelection,
+  useNewSessionUnavailable,
+  type NewSessionKind,
+} from "../../hooks/useNewSession";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
@@ -112,6 +117,7 @@ function ConnectedGroupTabs(props: {
   showFallback: boolean;
   actions: ReactNode;
   cardsSlot: HTMLElement | null;
+  onNewTerminal?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const threadRef = scopeThreadRef(props.environmentId, props.threadId);
@@ -134,6 +140,7 @@ function ConnectedGroupTabs(props: {
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
+  const unavailableOf = useNewSessionUnavailable();
   const [expanded, setExpanded] = useLocalStorage(CARDS_EXPANDED_KEY, false, Schema.Boolean);
   const environments = useEnvironmentIdentities();
   const machines = useEnvironmentMachines();
@@ -280,16 +287,32 @@ function ConnectedGroupTabs(props: {
     if (chatGroups === null) openThreadWorkspaceDialog(ref, "project");
     else setDialog({ kind: "move", ref });
   };
-  const startNew = () => {
-    const projectRef = active
-      ? scopeProjectRef(active.environmentId, active.projectId)
-      : (() => {
-          const session = draftSessions[draftIdByKey.get(activeKey) ?? ""];
-          return session ? scopeProjectRef(session.environmentId, session.projectId) : null;
-        })();
+  const activeProjectRef = active
+    ? scopeProjectRef(active.environmentId, active.projectId)
+    : (() => {
+        const session = draftSessions[draftIdByKey.get(activeKey) ?? ""];
+        return session ? scopeProjectRef(session.environmentId, session.projectId) : null;
+      })();
+  const startNew = (kind: NewSessionKind) => {
+    if (kind === "terminal") {
+      props.onNewTerminal?.();
+      return;
+    }
+    const projectRef = activeProjectRef;
     if (!projectRef) return;
     void handleNewThread(projectRef).then((opened) => {
-      if (!opened || view.kind !== "chat") return;
+      if (!opened) return;
+      const selection = resolveNewSessionModelSelection(
+        kind,
+        projectRef.environmentId,
+        projectRef.projectId,
+      );
+      if (selection) {
+        useComposerDraftStore.getState().setModelSelection(opened.draftId, selection, {
+          explicit: true,
+        });
+      }
+      if (view.kind !== "chat") return;
       return persistClientSettingsUpdate((current) => ({
         ...current,
         sidebarChatGroups: moveChatsToGroup(
@@ -347,6 +370,14 @@ function ConnectedGroupTabs(props: {
           onRename={rename}
           onMove={move}
           onNew={startNew}
+          {...(activeProjectRef
+            ? {
+                unavailable: unavailableOf(
+                  activeProjectRef.environmentId,
+                  activeProjectRef.projectId,
+                ),
+              }
+            : {})}
           onLabelClick={revealGroup}
         />
       </WorkspaceBreadcrumbItem>
@@ -398,6 +429,7 @@ interface ChatGroupTabsProps {
   readonly showFallback: boolean;
   readonly actions: ReactNode;
   readonly cardsSlot: HTMLElement | null;
+  readonly onNewTerminal?: (() => void) | undefined;
 }
 
 function FolderGroupTabs(props: ChatGroupTabsProps) {

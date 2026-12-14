@@ -169,6 +169,7 @@ import {
   useThreadActions,
 } from "../hooks/useThreadActions";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { resolveNewSessionModelSelection } from "../hooks/useNewSession";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
@@ -4038,21 +4039,33 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   ref: scopeProjectRef(project.environmentId, project.id),
                                   label: project.title,
                                 }))}
-                              onNewThread={(project) => {
+                              onNewThread={(project, kind) => {
                                 void handleNewThread(project).then((opened) => {
-                                  if (opened)
-                                    return persistClientSettingsUpdate((current) => ({
-                                      ...current,
-                                      sidebarChatGroups: moveChatsToGroup(
-                                        current.sidebarChatGroups,
-                                        [
-                                          scopedThreadKey(
-                                            scopeThreadRef(project.environmentId, opened.threadId),
-                                          ),
-                                        ],
-                                        entry.group.id || null,
-                                      ),
-                                    }));
+                                  if (!opened) return;
+                                  const selection = resolveNewSessionModelSelection(
+                                    kind,
+                                    project.environmentId,
+                                    project.projectId,
+                                  );
+                                  if (selection) {
+                                    useComposerDraftStore
+                                      .getState()
+                                      .setModelSelection(opened.draftId, selection, {
+                                        explicit: true,
+                                      });
+                                  }
+                                  return persistClientSettingsUpdate((current) => ({
+                                    ...current,
+                                    sidebarChatGroups: moveChatsToGroup(
+                                      current.sidebarChatGroups,
+                                      [
+                                        scopedThreadKey(
+                                          scopeThreadRef(project.environmentId, opened.threadId),
+                                        ),
+                                      ],
+                                      entry.group.id || null,
+                                    ),
+                                  }));
                                 });
                               }}
                             />,

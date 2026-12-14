@@ -331,13 +331,13 @@ it("opens a menu from the plus: Claude session first, then Terminal, then Codex 
   expect(handlers.onNew).toHaveBeenLastCalledWith("codex");
 });
 
-it("starts a Claude session from Enter on the plus menu's first item", async () => {
+it("opens on Claude session, so Enter twice starts one", async () => {
   await wide();
   const { props, handlers } = setup();
   await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
   page.getByRole("button", { name: "New chat in group" }).element().focus();
   await userEvent.keyboard("{Enter}");
-  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(page.getByRole("menuitem", { name: "Claude session" })).toHaveFocus();
   await userEvent.keyboard("{Enter}");
   expect(handlers.onNew).toHaveBeenCalledWith("claude");
 });

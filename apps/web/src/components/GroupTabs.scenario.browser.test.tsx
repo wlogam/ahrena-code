@@ -240,3 +240,20 @@ it("opens the cards on a narrow screen too, where the selector stands in for the
     .element(page.getByRole("tablist", { name: "Sessions in group Retro" }).getByRole("tab"))
     .toHaveLength(4);
 });
+
+it("keeps the origin badge of a delegated session beside the tabs", async () => {
+  const delegated = {
+    ...retro[0]!,
+    linkOrigin: { sessionId: "session-source", label: "Ahrena Code · mac", access: "full-access" },
+  } as const;
+  using _env = installFakeEnvironment([delegated, ...retro.slice(1), obsidian, obsidianNotes], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt("retro-1");
+  await using _app = app;
+  await expect
+    .element(page.getByRole("tablist", { name: "Sessions in group Retro" }))
+    .toBeVisible();
+  await expect.element(page.getByText(/^From /)).toBeVisible();
+});

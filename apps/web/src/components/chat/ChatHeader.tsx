@@ -66,6 +66,7 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  onNewTerminal?: (() => void) | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -91,6 +92,7 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  onNewTerminal,
 }: ChatHeaderProps) {
   const gt = useGT();
   const projects = useProjects();
@@ -271,6 +273,24 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
+  const linkOriginBadge =
+    renamingTitle === null && activeThreadLinkOrigin ? (
+      <SharedTooltipTrigger
+        render={<Badge variant="info" size="sm" />}
+        label={
+          <>
+            <T>
+              Started by an agent on <Var>{activeThreadLinkOrigin}</Var> through a linked
+              environment.
+            </T>
+          </>
+        }
+      >
+        <T>
+          From <Var>{activeThreadLinkOrigin}</Var>
+        </T>
+      </SharedTooltipTrigger>
+    ) : null;
   const titleItem = (
     <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
       {renamingTitle !== null ? (
@@ -332,23 +352,7 @@ export const ChatHeader = memo(function ChatHeader({
           <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
         </SharedTooltipTrigger>
       )}
-      {renamingTitle === null && activeThreadLinkOrigin ? (
-        <SharedTooltipTrigger
-          render={<Badge variant="info" size="sm" />}
-          label={
-            <>
-              <T>
-                Started by an agent on <Var>{activeThreadLinkOrigin}</Var> through a linked
-                environment.
-              </T>
-            </>
-          }
-        >
-          <T>
-            From <Var>{activeThreadLinkOrigin}</Var>
-          </T>
-        </SharedTooltipTrigger>
-      ) : null}
+      {linkOriginBadge}
     </WorkspaceBreadcrumbItem>
   );
   const threadActions = isServerThread ? (
@@ -454,7 +458,13 @@ export const ChatHeader = memo(function ChatHeader({
             fallback={titleItem}
             showFallback={isRenamingTitle}
             cardsSlot={cardsSlot}
-            actions={threadActions}
+            actions={
+              <>
+                {linkOriginBadge}
+                {threadActions}
+              </>
+            }
+            onNewTerminal={onNewTerminal}
           />
         </WorkspaceBreadcrumb>
         {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}

@@ -7527,6 +7527,9 @@
     "."
   ],
   "d71a78d5a0b8045d": "Obtenir de l’aide",
+  "455a2f9c01261a0f": "Session Claude",
+  "e656320ba55dca04": "Terminal",
+  "88b379a35ad4bfe1": "Session Codex",
   "b9e49ec03efc8383": "Aucun fil actif",
   "fc7b51a6f2a86236": "Choisissez un fil pour continuer",
   "7543807a82fa9ccd": "Sélectionnez un fil existant ou créez-en un pour commencer.",
@@ -7828,7 +7831,6 @@
   "e16e8202786b7d0a": "Réactiver le son de l’onglet",
   "b9a80f392159f169": "Couper le son de l’onglet",
   "4aade0e144617518": "Navigateur",
-  "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Fichiers",
   "40fbe6a49d8e0c2b": "Diff",
   "3b14d39c5094189f": "Éléments associés",
@@ -9002,6 +9004,10 @@
     ["error"],
     " Il apparaîtra dans la barre latérale une fois ce client synchronisé."
   ],
+  "79af6bf3a4ff1279": "Claude non installé",
+  "0f461e78ff95da4f": "Claude indisponible",
+  "56966533b704eff2": "Codex non installé",
+  "b36c98e90f6a99e9": "Codex indisponible",
   "a328c10e70989481": "Ahrena Code n’a pas pu ajouter le projet.",
   "fb68ae7ea4686b5e": "Connectez l’environnement sélectionné et réessayez.",
   "12c17fc60b42a941": ["Connectez ", ["environment"], " et réessayez."],
