@@ -488,6 +488,9 @@ function GroupTabStrip(props: GroupTabsProps) {
       ref={asCards ? undefined : listRef}
       role="tablist"
       aria-label={gt`Sessions in group ${{ group: props.label }}`}
+      data-drag-region-clipped-no-drag={
+        !asCards && (overflow.canScrollLeft || overflow.canScrollRight) ? "" : undefined
+      }
       className={
         asCards
           ? "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-1"
