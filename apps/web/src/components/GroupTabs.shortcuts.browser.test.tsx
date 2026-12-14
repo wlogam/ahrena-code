@@ -45,7 +45,10 @@ const keyOf = (threadId: string) => `${ENVIRONMENT_ID}:${threadId}`;
 const pathOf = (router: { state: { location: { pathname: string } } }) =>
   router.state.location.pathname;
 
-async function mountAt(threadId: string, members = retro.map((thread) => thread.id)) {
+async function mountAt(
+  threadId: string,
+  members: readonly string[] = retro.map((thread) => thread.id),
+) {
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     sidebarChatGroupsEnabled: true,

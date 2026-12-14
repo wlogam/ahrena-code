@@ -314,11 +314,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
-          <SidebarUtilityItem
-            icon={<CheckIcon />}
-            label={gt`Settled sessions`}
-            onClick={handleSettledClick}
-          />
+          {!hiddenEntries.includes("settled") ? (
+            <SidebarUtilityItem
+              icon={<CheckIcon />}
+              label={gt`Settled sessions`}
+              onClick={handleSettledClick}
+            />
+          ) : null}
           {!hiddenEntries.includes("usage") ? (
             <SidebarUtilityItem
               icon={<ChartNoAxesColumnIcon />}
