@@ -32,7 +32,6 @@ export interface GroupTabsInput {
   readonly activeKey: string;
   readonly activeTitle: string;
   readonly active: EnvironmentThreadShell | null;
-  /** Listed threads in the sidebar's order, without archived or settled ones. */
   readonly ordered: readonly EnvironmentThreadShell[];
   readonly drafts: readonly GroupTabsDraft[];
   readonly chatGroups: readonly ChatGroup[] | null;
@@ -69,7 +68,6 @@ interface ThreadGroup {
   readonly label: string;
 }
 
-/** The group a session belongs to: its chat group, else the folder of its project, else none. */
 export function groupOfThread(
   threadKey: string,
   projectKey: string | undefined,
@@ -106,11 +104,6 @@ function resolveGroup(input: GroupTabsInput) {
   };
 }
 
-/**
- * The open session's group as tabs, in the sidebar's order, or null when it has no strip: no group,
- * or fewer than two live sessions. Archived and settled sessions stay out of the group, except the
- * open one, which closes the strip dimmed; a session that stops being settled returns by itself.
- */
 export function deriveGroupTabs(input: GroupTabsInput): GroupTabsView | null {
   const group = resolveGroup(input);
   if (!group) return null;
@@ -157,7 +150,6 @@ export function deriveGroupTabs(input: GroupTabsInput): GroupTabsView | null {
   return { ...base, activeId: input.activeKey, tabs };
 }
 
-/** The tab to open when the active one leaves: its neighbour on the left, else the new first. */
 export function neighbourAfterClosing(
   tabs: readonly GroupTabItem[],
   closingId: string,
