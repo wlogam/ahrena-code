@@ -67,7 +67,7 @@ async function mountAt(threadId: string) {
   return { router, app: await render(<AppRoot router={router} />, { router: false }) };
 }
 
-it("shows the group's strip, switches, jumps by number, settles from the tab and finds it in Settled sessions", async () => {
+it("shows the group's strip, switches, jumps by number, and settles from the tab", async () => {
   using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {
     acceptCommands: true,
     providers: [CODEX_PROVIDER],
@@ -124,13 +124,6 @@ it("shows the group's strip, switches, jumps by number, settles from the tab and
   await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-2`));
   await expect.element(strip.getByRole("tab")).toHaveLength(3);
   await expect.element(strip.getByRole("tab", { name: "Kick-off notas" })).not.toBeInTheDocument();
-  await userEvent.click(page.getByRole("button", { name: "Settled sessions" }));
-  await vi.waitFor(() => expect(pathname()).toBe("/settled"));
-  await expect
-    .element(page.getByRole("button", { name: "Kick-off notas", exact: true }))
-    .toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Unsettle: Kick-off notas" }));
-  await expect.element(page.getByText("No settled sessions")).toBeVisible();
 });
 
 it("opens the group's latest session from its name in the sidebar", async () => {

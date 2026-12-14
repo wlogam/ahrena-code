@@ -4,7 +4,6 @@ import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import {
-  isSidebarUtilityPage,
   startMainAppLocationTracking,
   useCloseAppModal,
   useNavigateToMainApp,
@@ -70,8 +69,4 @@ describe("main app return location", () => {
     router.history.forward();
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(otherThreadPath));
   });
-});
-
-it("treats the settled sessions list as a utility page, so the footer shows Back", () => {
-  expect(isSidebarUtilityPage("/settled")).toBe(true);
 });

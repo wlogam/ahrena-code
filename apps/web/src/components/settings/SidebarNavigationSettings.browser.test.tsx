@@ -5,7 +5,7 @@ import "~/index.css";
 import { render } from "../../../test/render";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 
-const STORAGE_KEY = "t3code.hiddenNavigationEntries";
+const STORAGE_KEY = "t3code:hidden-navigation-entries:v1";
 
 function withCleanHiddenEntries(): Disposable {
   localStorage.removeItem(STORAGE_KEY);
@@ -22,7 +22,7 @@ describe("SidebarNavigationSettings", () => {
     await page.viewport(900, 600);
     await using screen = await render(<SidebarNavigationSettings />);
 
-    const trigger = screen.getByRole("button", { name: "Navigation entries: 4 of 4 on" });
+    const trigger = screen.getByRole("button", { name: "Navigation entries: 3 of 3 on" });
     await expect.element(trigger).toBeVisible();
     await userEvent.click(trigger);
 
@@ -32,7 +32,7 @@ describe("SidebarNavigationSettings", () => {
     await expect.element(issuesItem).toHaveAttribute("aria-checked", "false");
 
     await expect
-      .element(screen.getByRole("button", { name: "Navigation entries: 3 of 4 on" }))
+      .element(screen.getByRole("button", { name: "Navigation entries: 2 of 3 on" }))
       .toBeVisible();
 
     await userEvent.keyboard("{Escape}");
@@ -41,21 +41,8 @@ describe("SidebarNavigationSettings", () => {
     await userEvent.click(resetButton);
 
     await expect
-      .element(screen.getByRole("button", { name: "Navigation entries: 4 of 4 on" }))
+      .element(screen.getByRole("button", { name: "Navigation entries: 3 of 3 on" }))
       .toBeVisible();
     await expect.element(resetButton).not.toBeInTheDocument();
-  });
-
-  it("offers Settled sessions among the entries and stores it as hidden when unchecked", async () => {
-    using _cleanup = withCleanHiddenEntries();
-    await page.viewport(900, 600);
-    await using screen = await render(<SidebarNavigationSettings />);
-
-    await userEvent.click(screen.getByRole("button", { name: "Navigation entries: 4 of 4 on" }));
-    const settled = page.getByRole("menuitemcheckbox", { name: "Settled sessions" });
-    await expect.element(settled).toHaveAttribute("aria-checked", "true");
-    await userEvent.click(settled);
-    await expect.element(settled).toHaveAttribute("aria-checked", "false");
-    expect(localStorage.getItem("t3code.hiddenNavigationEntries")).toBe('["settled"]');
   });
 });
