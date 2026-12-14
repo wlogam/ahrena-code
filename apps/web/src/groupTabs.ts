@@ -74,10 +74,8 @@ export function groupOfThread(
   chatGroups: readonly ChatGroup[] | null,
   folders: readonly GroupTabsFolder[] | null,
 ): ThreadGroup | null {
-  if (chatGroups !== null) {
-    const group = chatGroups.find((candidate) => candidate.threadKeys.includes(threadKey));
-    return group ? { kind: "chat", id: group.id, label: group.name } : null;
-  }
+  const chatGroup = chatGroups?.find((candidate) => candidate.threadKeys.includes(threadKey));
+  if (chatGroup) return { kind: "chat", id: chatGroup.id, label: chatGroup.name };
   const folder =
     projectKey === undefined
       ? undefined
@@ -96,11 +94,14 @@ function resolveGroup(input: GroupTabsInput) {
       ? new Set(input.chatGroups?.find((group) => group.id === owner.id)?.threadKeys)
       : null;
   const folder = owner.kind === "folder" ? input.folders?.find((f) => f.key === owner.id) : null;
+  const grouped = new Set(input.chatGroups?.flatMap((group) => group.threadKeys));
   return {
     ...owner,
     keys: chatKeys,
     includes: (threadKey: string, projectKey: string) =>
-      chatKeys ? chatKeys.has(threadKey) : (folder?.projectKeys.has(projectKey) ?? false),
+      chatKeys
+        ? chatKeys.has(threadKey)
+        : !grouped.has(threadKey) && (folder?.projectKeys.has(projectKey) ?? false),
   };
 }
 

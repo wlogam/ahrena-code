@@ -96,9 +96,10 @@ function ConnectedGroupTabs(props: {
   const activeProjectKey = active
     ? `${active.environmentId}:${active.projectId}`
     : drafts.find((draft) => draft.threadKey === activeKey)?.projectKey;
-  if (groupOfThread(activeKey, activeProjectKey, chatGroups, props.folders) === null) return null;
+  const owner = groupOfThread(activeKey, activeProjectKey, chatGroups, props.folders);
+  if (owner === null) return null;
 
-  const folderMode = props.folders !== null;
+  const folderMode = owner.kind === "folder";
   const partition = partitionThreadList({
     threads,
     now: `${minute}:00.000Z`,
@@ -216,7 +217,7 @@ function ConnectedGroupTabs(props: {
   const move = (id: string) => {
     const ref = parseScopedThreadKey(id);
     if (!ref) return;
-    if (view.kind === "folder") openThreadWorkspaceDialog(ref, "project");
+    if (chatGroups === null) openThreadWorkspaceDialog(ref, "project");
     else setDialog({ kind: "move", ref });
   };
   const startNew = () => {
@@ -312,8 +313,5 @@ function FolderGroupTabs(props: ChatGroupTabsProps) {
 }
 
 export const ChatGroupTabs = memo(function ChatGroupTabs(props: ChatGroupTabsProps) {
-  const chatGroupsEnabled = useClientSettings((settings) => settings.sidebarChatGroupsEnabled);
-  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
-  if (chatGroupsEnabled) return <ConnectedGroupTabs {...props} folders={null} />;
-  return boringSidebarEnabled ? <FolderGroupTabs {...props} /> : null;
+  return <FolderGroupTabs {...props} />;
 });
