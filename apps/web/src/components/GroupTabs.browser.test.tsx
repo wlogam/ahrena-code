@@ -259,3 +259,58 @@ it("settles with the keyboard, then discards, unsettles and opens the actions me
   await userEvent.click(page.getByRole("menuitem", { name: "Rename" }));
   expect(handlers.onRename).toHaveBeenCalledWith("c");
 });
+
+it("folds the session cards open from an arrow that says what it controls", async () => {
+  await wide();
+  const onExpandedChange = vi.fn();
+  const { props } = setup({
+    expanded: false,
+    onExpandedChange,
+    renderDetails: (id) => <span>detail {id}</span>,
+  });
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  const toggle = page.getByRole("button", { name: "Show session cards" });
+  await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(toggle.element().getAttribute("aria-controls")).toBeTruthy();
+  expect(page.getByText("detail a").elements()).toHaveLength(0);
+  await userEvent.click(toggle);
+  expect(onExpandedChange).toHaveBeenCalledWith(true);
+});
+
+it("draws a card per session with its details, and tabs, close and menu keep working", async () => {
+  await wide();
+  const onExpandedChange = vi.fn();
+  const { props, handlers } = setup({
+    expanded: true,
+    onExpandedChange,
+    renderDetails: (id) => <span>detail {id}</span>,
+  });
+  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  const toggle = page.getByRole("button", { name: "Hide session cards" });
+  await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+  const controlled = document.getElementById(toggle.element().getAttribute("aria-controls") ?? "");
+  expect(controlled?.querySelector('[role="tablist"]')).not.toBeNull();
+  await expect.element(page.getByRole("tab")).toHaveLength(4);
+  for (const id of ["a", "b", "c", "d"]) {
+    await expect.element(page.getByText(`detail ${id}`)).toBeVisible();
+  }
+  await userEvent.click(page.getByRole("tab", { name: /Kick-off notas/ }));
+  expect(handlers.onSelect).toHaveBeenCalledWith("c");
+  await userEvent.click(page.getByRole("button", { name: "Settle chat: Cronograma web" }));
+  expect(handlers.onSettle).toHaveBeenCalledWith("b");
+  await userEvent.click(toggle);
+  expect(onExpandedChange).toHaveBeenCalledWith(false);
+  expect(screen.container.querySelector("[data-group-cards]")).not.toBeNull();
+});
+
+it("puts the cards in the slot it is given, outside its own row", async () => {
+  await wide();
+  const slot = document.body.appendChild(document.createElement("div"));
+  using _slot = { [Symbol.dispose]: () => slot.remove() };
+  const { props } = setup({ expanded: true, cardsSlot: slot, renderDetails: () => null });
+  await using screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  await expect.element(page.getByRole("tab")).toHaveLength(4);
+  expect(slot.querySelector('[role="tablist"]')).not.toBeNull();
+  expect(screen.container.querySelector('[role="tablist"]')).toBeNull();
+  expect(screen.container.querySelector("[data-group-tabs] button[aria-expanded]")).not.toBeNull();
+});
