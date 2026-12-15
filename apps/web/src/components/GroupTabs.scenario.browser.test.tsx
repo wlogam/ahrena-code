@@ -161,6 +161,7 @@ it("draws the tabs in the chat header's own row, with no bar above or below and 
   const actions = page.getByRole("button", { name: "Thread actions for Spec do catálogo" });
   await expect.element(actions).toBeVisible();
   expect(chatHeader().contains(actions.element())).toBe(true);
+  expect(actions.element().closest("[data-group-tab-id]")).not.toBeNull();
   const withStrip = headerHeight();
 
   await router.navigate({

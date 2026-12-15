@@ -114,6 +114,11 @@ it("switches sessions from the strip without changing the group or its order", a
     .elements()
     .map((tab) => tab.textContent);
   expect(names).toEqual(TITLES);
+  const plus = [...app.container.querySelectorAll('button[aria-label="New chat in group"]')].map(
+    (button) => button.getBoundingClientRect().width + "x" + button.getBoundingClientRect().height,
+  );
+  expect(plus.length).toBeGreaterThan(1);
+  expect(new Set(plus).size).toBe(1);
 });
 
 it("settles from the tab: the neighbour on the left opens, the session leaves strip and sidebar, Undo is offered", async () => {

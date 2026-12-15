@@ -314,6 +314,43 @@ it("settles from the tab with the icon the sidebar row's Settle action uses", as
   expect(screen.container.querySelector(".lucide-x")).toBeNull();
 });
 
+it("draws the tab's action like the sidebar row's: no box, no hover fill, with a tooltip", async () => {
+  await wide();
+  const { props } = setup({ tabs: [...TABS, { id: "e", title: "Rascunho", draft: true }] });
+  await using _screen = await render(
+    <SharedTooltipProvider>
+      <GroupTabs {...props} />
+    </SharedTooltipProvider>,
+    NO_ROUTER_PROPS_ONLY_STRIP,
+  );
+  const settle = page.getByRole("button", { name: "Settle chat: Status Preview" });
+  const fill = () => getComputedStyle(settle.element()).backgroundColor;
+  expect(fill()).toBe("rgba(0, 0, 0, 0)");
+  expect(settle.element().querySelector("svg")?.getBoundingClientRect().width).toBe(12);
+  await userEvent.hover(settle);
+  await expect.element(page.getByText("Settle thread", { exact: true })).toBeVisible();
+  expect(fill()).toBe("rgba(0, 0, 0, 0)");
+  await userEvent.hover(page.getByRole("button", { name: "Discard draft: Rascunho" }));
+  await expect.element(page.getByText("Discard draft", { exact: true })).toBeVisible();
+});
+
+it("opens the thread's menu from a chevron that only the active tab shows on hover", async () => {
+  await wide();
+  const onOpenThreadMenu = vi.fn();
+  const { props } = setup({ onOpenThreadMenu });
+  await using _screen = await render(<GroupTabs {...props} />, NO_ROUTER_PROPS_ONLY_STRIP);
+  const chevron = page.getByRole("button", { name: "Thread actions for Spec do catálogo" });
+  const opacity = () => Number(getComputedStyle(chevron.element()).opacity);
+  expect(opacity()).toBe(0);
+  await userEvent.hover(page.getByRole("tab", { name: /Spec do catálogo/ }));
+  await vi.waitFor(() => expect(opacity()).toBe(1));
+  await userEvent.click(chevron);
+  expect(onOpenThreadMenu).toHaveBeenCalledOnce();
+  expect(page.getByRole("button", { name: /Thread actions for Cronograma/ }).elements()).toEqual(
+    [],
+  );
+});
+
 it("opens a menu from the plus: Claude session first, then Terminal, then Codex session", async () => {
   await wide();
   const { props, handlers } = setup();

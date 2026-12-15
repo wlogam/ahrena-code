@@ -109,6 +109,15 @@ it("offers Settled in the More menu between Snoozed and Idle, each with its coun
   expect(onChange).toHaveBeenCalledWith("settled");
 });
 
+it("sets More in the type size of the status tabs", async () => {
+  const { element } = mountTabs();
+  await using _screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
+  const size = (element: Element) => getComputedStyle(element).fontSize;
+  expect(size(page.getByRole("button", { name: "More status filters" }).element())).toBe(
+    size(page.getByRole("tab", { name: /^All/ }).element()),
+  );
+});
+
 it("sorts the Settled list by when it was settled, from the same sort button", async () => {
   const { element, onSortChange } = mountTabs({ value: "settled" });
   await using _screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
