@@ -527,7 +527,8 @@ export function useComposerSend(input: ComposerSendInput) {
       feedbackUploadsInFlightRef.current.has(routeThreadKey)
     ) {
       notifyDirectAnnotationAttached();
-      return;
+      // A detached send reports that nothing went out, so its caller can say so.
+      return detachedOverride ? false : undefined;
     }
     if ((isSendBusy && !sendQueuesBehindSetup) || sendInFlightRef.current) {
       if (directAnnotation) {

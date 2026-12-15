@@ -4130,14 +4130,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       compactThreadContextStable,
     ],
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- freezes the recording draft's send when this composer stops showing it, so the floating indicator can still send
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- re-captures the recording draft's send each commit while it records, because the cleanup only sees the newer render once another thread is shown
   useLayoutEffect(() => {
     if (!voiceInputActive || questionAttachmentTarget !== null) return;
     const frozen = captureDictationSubmission();
     return () => {
       dictationSendRef.current = frozen;
     };
-  }, [voiceInputActive, attachmentTargetKey, questionAttachmentTarget, captureDictationSubmission]);
+  });
 
   // Built outside the form's JSX so typing, which rebuilds that JSX, leaves them cached.
   const composerAttachmentMediaRow =
