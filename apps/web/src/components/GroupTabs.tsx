@@ -251,7 +251,7 @@ function GroupTab(props: {
           onClick={(event) => onOpenThreadMenu(event)}
           className={cn(
             tabActionClassName,
-            "px-0.5 opacity-0 transition-opacity group-hover/tab:opacity-100 focus-visible:opacity-100",
+            "px-0.5 opacity-0 transition-opacity group-hover/tab:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
           )}
         >
           <ChevronDownIcon aria-hidden className="size-3" />
