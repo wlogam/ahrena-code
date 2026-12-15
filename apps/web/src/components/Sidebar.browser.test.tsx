@@ -1236,7 +1236,7 @@ describe("Ahrena chat groups", () => {
   });
   it("keeps the dragged card under the pointer over another group, without a Pin badge", async () => {
     using cleanup = new DisposableStack();
-    const { keys, rowOf, drag } = await renderDraggableChatGroups(cleanup);
+    const { screen, keys, rowOf, drag } = await renderDraggableChatGroups(cleanup);
     await drag.start();
     await drag.moveTo(keys.pinned);
     const card = rowOf(keys.a).closest("li")!;
@@ -1244,6 +1244,9 @@ describe("Ahrena chat groups", () => {
     await drag.moveTo("chat-group:infra");
     const rect = card.getBoundingClientRect();
     expect(Math.abs(rect.top + rect.height / 2 - drag.pointerY())).toBeLessThan(4);
+    expect(Number(getComputedStyle(rowOf(keys.a)).opacity)).toBeLessThan(1);
+    const origin = screen.container.querySelector<HTMLElement>("[data-chat-drag-origin]");
+    expect(origin?.firstElementChild?.getBoundingClientRect().height).toBeCloseTo(rect.height, 0);
     await userEvent.keyboard("{Escape}");
   });
 
@@ -1284,5 +1287,19 @@ describe("Ahrena chat groups", () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement).not.toBe(rowOf(keys.a));
+    expect(document.querySelector('[data-slot="tooltip-popup"]')).toBeNull();
+    await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+    const rects = Array.from(rowOf(keys.a).closest("ul")!.children).map((item) =>
+      item.getBoundingClientRect(),
+    );
+    for (const [index, rect] of rects.entries()) {
+      const gap = rect.top - (rects[index - 1]?.bottom ?? rect.top);
+      expect(gap, `row ${index} overlaps or floats away from the row above`).toBeGreaterThanOrEqual(
+        -1,
+      );
+      expect(gap, `row ${index} overlaps or floats away from the row above`).toBeLessThanOrEqual(
+        12,
+      );
+    }
   });
 });
