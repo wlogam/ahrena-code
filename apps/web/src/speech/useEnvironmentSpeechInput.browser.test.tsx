@@ -17,6 +17,7 @@ import {
 
 import { act, render, stubGlobal } from "../../test/render";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
+import { toastManager } from "../components/ui/toast";
 import { VoiceInputSetup } from "../components/chat/VoiceInputSetup";
 import type { createBrowserVoiceInputPlatform } from "./browserVoiceInput";
 import { useEnvironmentSpeechInput } from "./useEnvironmentSpeechInput";
@@ -27,6 +28,7 @@ import {
   pendingCloudAudioChoice,
 } from "./voiceConsent";
 import { writeBrowserClientSettings } from "../clientPersistenceStorage";
+import { useVoiceRecordingInto } from "./voiceInputSession";
 
 const mocks = vi.hoisted(() => ({
   voice: undefined as unknown as ReturnType<typeof useEnvironmentSpeechInput>,
@@ -60,6 +62,7 @@ const mocks = vi.hoisted(() => ({
   draft: "",
   appleSpeech: false,
   storedDraft: "",
+  submit: vi.fn<(text: string) => void | Promise<unknown>>(),
 }));
 
 vi.mock("../components/sidebar/mainAppLocation", () => ({
@@ -257,6 +260,7 @@ function setup(options: { readonly destination?: string | null } = {}) {
   mocks.draft = "";
   mocks.appleSpeech = false;
   mocks.storedDraft = "";
+  mocks.submit.mockReset();
 }
 
 function setDestination(environmentId: string | null) {
@@ -286,6 +290,7 @@ function Probe(props: {
             mocks.storedDraft = text;
           },
           open: () => {},
+          submit: mocks.submit,
         }
       : undefined,
     readDraft: () => ({
@@ -653,4 +658,85 @@ it("delivers a queued submission for a persistent draft after switching owners",
   });
   await vi.waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith("dictated"));
   expect(mocks.storedDraft).toBe("dictated");
+});
+
+function RecordingMarks() {
+  return (
+    <>
+      <output data-testid="mark-a">{String(useVoiceRecordingInto("thread-a"))}</output>
+      <output data-testid="mark-b">{String(useVoiceRecordingInto("thread-b"))}</output>
+    </>
+  );
+}
+
+it("reports a recording only to the draft it records into, until it ends", async () => {
+  setup({ destination: "env-a" });
+  await using screen = await render(
+    <>
+      <Probe ownerKey="thread-a" persistent />
+      <RecordingMarks />
+    </>,
+  );
+  const marks = () => [
+    screen.getByTestId("mark-a").element().textContent,
+    screen.getByTestId("mark-b").element().textContent,
+  ];
+  expect(marks()).toEqual(["false", "false"]);
+  await act(() => mocks.voice.start());
+  expect(marks()).toEqual(["true", "false"]);
+  await act(() => mocks.voice.stop());
+  await vi.waitFor(() => expect(marks()).toEqual(["false", "false"]));
+});
+
+async function recordIntoOffscreenThread() {
+  setup({ destination: "env-a" });
+  mocks.storedDraft = "Earlier text";
+  const view = (ownerKey: string) => (
+    <>
+      <Probe ownerKey={ownerKey} persistent />
+      <GlobalVoiceInputIndicator />
+    </>
+  );
+  const screen = await render(view("thread-a"));
+  await act(() => mocks.voice.start());
+  await screen.rerender(view("thread-b"));
+  return screen;
+}
+
+it("sends the dictated text through the origin thread's own send once the transcript lands", async () => {
+  await using _screen = await recordIntoOffscreenThread();
+  await page.getByRole("button", { name: "Finish and send" }).click();
+  await vi.waitFor(() =>
+    expect(mocks.submit).toHaveBeenCalledExactlyOnceWith("Earlier text dictated"),
+  );
+  expect(mocks.storedDraft).toBe("Earlier text dictated");
+});
+
+it("sends nothing when no speech was transcribed", async () => {
+  await using _screen = await recordIntoOffscreenThread();
+  mocks.transcripts = ["   "];
+  await page.getByRole("button", { name: "Finish and send" }).click();
+  await expect.element(page.getByText("No speech was detected.")).toBeVisible();
+  expect(mocks.submit).not.toHaveBeenCalled();
+  expect(mocks.storedDraft).toBe("Earlier text");
+});
+
+it.each([
+  [
+    "throws",
+    () => {
+      throw new Error("offline");
+    },
+  ],
+  ["rejects", () => Promise.reject(new Error("offline"))],
+])("keeps the dictated text in the draft and reports it when the send %s", async (_name, fail) => {
+  await using _screen = await recordIntoOffscreenThread();
+  mocks.submit.mockImplementation(fail);
+  await page.getByRole("button", { name: "Finish and send" }).click();
+  await vi.waitFor(() =>
+    expect(vi.mocked(toastManager.add)).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "error" }),
+    ),
+  );
+  expect(mocks.storedDraft).toBe("Earlier text dictated");
 });

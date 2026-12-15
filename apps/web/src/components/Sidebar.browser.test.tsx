@@ -53,6 +53,7 @@ import { useEnvironmentIdentities } from "../state/environments";
 import * as SessionState from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
+import { useVoiceRecordingInto } from "../speech/voiceInputSession";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useWorkspaceTabsStore, workspaceTabId } from "../workspaceTabsStore";
@@ -72,6 +73,7 @@ vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
+vi.mock("../speech/voiceInputSession", { spy: true });
 vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
@@ -1135,6 +1137,58 @@ describe("sidebar thread card layout", () => {
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe("4");
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
+  });
+
+  it("marks only the thread being dictated into as Recording, in the slot of its time", async () => {
+    await using _viewport = await useDesktopViewport();
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    const proj = project("t3code");
+    const dictated = makeThreadFixture({
+      environmentId: proj.environmentId,
+      id: ThreadId.make("thread-dictated"),
+      projectId: proj.id,
+      title: "Dictated thread",
+    });
+    const other = makeThreadFixture({
+      environmentId: proj.environmentId,
+      id: ThreadId.make("thread-other"),
+      projectId: proj.id,
+      title: "Other thread",
+    });
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([dictated, other]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    vi.mocked(useVoiceRecordingInto).mockImplementation(
+      (ownerKey) =>
+        ownerKey === scopedThreadKey(scopeThreadRef(dictated.environmentId, dictated.id)),
+    );
+    stack.defer(() => vi.mocked(useVoiceRecordingInto).mockRestore());
+
+    await using screen = await render(
+      <SidebarProvider>
+        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+
+    await expect.element(screen.getByText(other.title)).toBeVisible();
+    const row = (id: string) =>
+      screen.container.querySelector<HTMLElement>(`[data-thread-item$="${id}"]`)!;
+    expect(row("thread-dictated").textContent).toContain("Recording");
+    expect(row("thread-other").textContent).not.toContain("Recording");
   });
 });
 

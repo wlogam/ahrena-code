@@ -513,3 +513,7 @@ export function hasPresentedActiveVoiceInput(): boolean {
   }
   return false;
 }
+
+export function useVoiceRecordingInto(_ownerKey: string): boolean {
+  return useSyncExternalStore(subscribeRegistry, () => false);
+}
