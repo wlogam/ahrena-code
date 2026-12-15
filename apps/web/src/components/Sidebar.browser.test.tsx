@@ -48,6 +48,7 @@ import {
   useServerConfigs,
 } from "../state/entities";
 import { useEnvironmentIdentities } from "../state/environments";
+import * as SessionState from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -998,6 +999,107 @@ describe("sidebar thread card layout", () => {
   });
 });
 
+async function renderDraggableChatGroups(cleanup: DisposableStack) {
+  cleanup.use(fakeTimers());
+  const previousSettings = getClientSettings();
+  cleanup.defer(() => __setClientSettingsForTests(previousSettings));
+  const proj = project("platform");
+  const [a, a2, b, c, pinned] = [1, 5, 2, 3, 4].map((index) => ({
+    ...threadShell(proj.id, index),
+    title: `Card ${index}`,
+    ...(index === 4 ? { pinnedAt: "2026-12-10T00:00:00.000Z" } : {}),
+  }));
+  const keyOf = (thread: EnvironmentThreadShell) =>
+    scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+  __setClientSettingsForTests({
+    ...BASE_CLIENT_SETTINGS,
+    sidebarChatGroups: [
+      { id: "platform", name: "Platform", collapsed: false, threadKeys: [keyOf(a!), keyOf(a2!)] },
+      { id: "infra", name: "Infra", collapsed: true, threadKeys: [keyOf(b!)] },
+    ],
+  });
+  vi.mocked(useProjects).mockReturnValue([proj]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([a!, a2!, b!, c!, pinned!]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useHandleNewThread).mockReturnValue({
+    activeDraftThread: null,
+    activeThread: null,
+    defaultProjectRef: scopeProjectRef(proj.environmentId, proj.id),
+    defaultProjectFallbackReady: true,
+    handleNewThread: vi.fn().mockResolvedValue(null),
+    routeDraftId: null,
+    routeThreadRef: null,
+  });
+  vi.mocked(SessionState.useEnvironmentScope).mockReturnValue(true);
+  vi.mocked(useServerConfigs).mockReturnValue(
+    new Map([
+      [
+        proj.environmentId,
+        { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+      ],
+    ]),
+  );
+  vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+  await page.viewport(400, 700);
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  cleanup.defer(() => style.remove());
+  const screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  cleanup.defer(() => void screen.unmount());
+  await expect.element(screen.getByText("Card 1", { exact: true })).toBeVisible();
+  const rowOf = (id: string) =>
+    screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${id}"]`)!;
+  const pointer = (type: string, point: { x: number; y: number }, buttons = 1) =>
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      buttons,
+      clientX: point.x,
+      clientY: point.y,
+    });
+  const frame = () => act(() => vi.advanceTimersByTimeAsync(16));
+  const centerOf = (element: HTMLElement) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left + 40, y: rect.top + rect.height / 2 };
+  };
+  let at = centerOf(rowOf(keyOf(a!)));
+  const drag = {
+    start: async () => {
+      rowOf(keyOf(a!)).dispatchEvent(pointer("pointerdown", at));
+    },
+    moveTo: async (rowId: string) => {
+      const target = centerOf(rowOf(rowId));
+      for (let step = 1; step <= 8; step += 1) {
+        at = {
+          x: at.x + (target.x - at.x) / (9 - step),
+          y: at.y + (target.y - at.y) / (9 - step),
+        };
+        document.dispatchEvent(pointer("pointermove", at));
+        await frame();
+      }
+    },
+    release: async () => {
+      document.dispatchEvent(pointer("pointerup", at, 0));
+      await frame();
+    },
+    pointerY: () => at.y,
+  };
+  return {
+    screen,
+    keys: { a: keyOf(a!), a2: keyOf(a2!), b: keyOf(b!), c: keyOf(c!), pinned: keyOf(pinned!) },
+    rowOf,
+    drag,
+  };
+}
+
 describe("Ahrena chat groups", () => {
   it("filters inside groups and shows the coordinating agent without changing conversations", async () => {
     using cleanup = new DisposableStack();
@@ -1130,5 +1232,54 @@ describe("Ahrena chat groups", () => {
     await ungroupedHeader.click();
     await expect.element(screen.getByText(ungrouped.title, { exact: true })).toBeVisible();
     expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(2);
+  });
+  it("keeps the dragged card under the pointer over another group, without a Pin badge", async () => {
+    using cleanup = new DisposableStack();
+    const { keys, rowOf, drag } = await renderDraggableChatGroups(cleanup);
+    await drag.start();
+    await drag.moveTo(keys.pinned);
+    const card = rowOf(keys.a).closest("li")!;
+    expect(card.querySelector('[role="status"]')).toBeNull();
+    await drag.moveTo("chat-group:infra");
+    const rect = card.getBoundingClientRect();
+    expect(Math.abs(rect.top + rect.height / 2 - drag.pointerY())).toBeLessThan(4);
+    await drag.release();
+  });
+
+  it("opens a collapsed group while a card hovers it and closes it when the card leaves", async () => {
+    using cleanup = new DisposableStack();
+    const { screen, keys, rowOf, drag } = await renderDraggableChatGroups(cleanup);
+    await drag.start();
+    await drag.moveTo("chat-group:infra");
+    expect(rowOf("chat-group:infra").getAttribute("aria-expanded")).toBe("false");
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(rowOf("chat-group:infra").getAttribute("aria-expanded")).toBe("true");
+    await expect.element(screen.getByText("Card 2", { exact: true })).toBeVisible();
+    expect(getClientSettings().sidebarChatGroups[1]?.collapsed).toBe(true);
+    await drag.moveTo("chat-group:");
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(rowOf("chat-group:infra").getAttribute("aria-expanded")).toBe("false");
+    await drag.release();
+    expect(getClientSettings().sidebarChatGroups.map((group) => group.threadKeys)).toEqual([
+      [keys.a, keys.a2],
+      [keys.b],
+    ]);
+  });
+
+  it("drops the card into the hovered group and keeps keyboard focus on it", async () => {
+    using cleanup = new DisposableStack();
+    const { keys, rowOf, drag } = await renderDraggableChatGroups(cleanup);
+    await drag.start();
+    await drag.moveTo("chat-group:infra");
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    await drag.release();
+    expect(getClientSettings().sidebarChatGroups.map((group) => group.threadKeys)).toEqual([
+      [keys.a2],
+      [keys.b, keys.a],
+    ]);
+    await expect.poll(() => document.activeElement?.getAttribute("data-sidebar-row")).toBe(keys.a);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).not.toBe(rowOf(keys.a));
   });
 });
