@@ -427,6 +427,9 @@ export interface ChatComposerHandle {
   setMultipleModelSelections: (selections: ReadonlyArray<ModelSelection>) => void;
 }
 
+type DictationSendResult = void | false | Promise<unknown>;
+type DictationSend = (text: string) => DictationSendResult;
+
 export interface ChatComposerProps {
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
@@ -2106,7 +2109,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isComposerApprovalState ||
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
-  const dictationSendRef = useRef<((text: string) => void | Promise<unknown>) | null>(null);
+  const dictationSendRef = useRef<DictationSend | null>(null);
+  const startKey = attachmentTargetKey;
   const speechInput = useEnvironmentSpeechInput({
     environmentId,
     projectId: activeProjectId,
@@ -2124,7 +2128,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             const live = resolveLiveComposerDraftTarget(composerDraftTarget);
             if (live !== null) setComposerDraftPrompt(live, text);
           },
-          submit: (text) => dictationSendRef.current?.(text),
+          submit: (text) => {
+            const live = composerMountedRef.current && attachmentTargetKeyRef.current === startKey;
+            const send = live ? captureDictationSubmission() : dictationSendRef.current;
+            return send ? send(text) : false;
+          },
           // The route, not the draft target: a queued-message edit has a draft id but no route.
           open: () =>
             void (routeKind === "draft" && typeof composerDraftTarget === "string"
@@ -2466,7 +2474,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       const capturedSendContext =
         capturedDetachedSend !== null ? (composerRef.current?.getSendContext() ?? null) : null;
       const capturedSubmissionTarget = submissionTarget;
-      return (transcribedText: string) => {
+      return (transcribedText: string): DictationSendResult => {
         const stillLive =
           composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey;
         if (stillLive) {
@@ -2479,7 +2487,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           pendingDraftWork.has(queuedOwnerKey) ||
           countPreparingComposerImages(queuedOwnerKey) > 0
         ) {
-          return;
+          return false;
         }
         const liveTarget = resolveLiveComposerDraftTarget(capturedDraftTarget);
         const latestDraft =
@@ -2487,7 +2495,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ? useComposerDraftStore.getState().getComposerDraft(liveTarget)
             : null;
         let sending: Promise<unknown> | undefined;
-        submitComposerDraft({
+        const submission = submitComposerDraft({
           prompt: transcribedText,
           submissionTarget: capturedSubmissionTarget,
           event: undefined,
@@ -2519,15 +2527,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             return true;
           },
         });
-        return sending;
+        return submission.didDispatch ? sending : false;
       };
     },
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the send of the recording's draft reachable from the floating indicator after this composer unmounts
-  useLayoutEffect(() => {
-    dictationSendRef.current =
-      voiceInputActive && questionAttachmentTarget === null ? captureDictationSubmission() : null;
-  });
   const submitComposer = (
     event?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
@@ -4127,6 +4130,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       compactThreadContextStable,
     ],
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- freezes the recording draft's send when this composer stops showing it, so the floating indicator can still send
+  useLayoutEffect(() => {
+    if (!voiceInputActive || questionAttachmentTarget !== null) return;
+    const frozen = captureDictationSubmission();
+    return () => {
+      dictationSendRef.current = frozen;
+    };
+  }, [voiceInputActive, attachmentTargetKey, questionAttachmentTarget, captureDictationSubmission]);
 
   // Built outside the form's JSX so typing, which rebuilds that JSX, leaves them cached.
   const composerAttachmentMediaRow =

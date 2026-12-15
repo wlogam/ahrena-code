@@ -480,7 +480,6 @@ function TabActionsMenu(props: {
   );
 }
 
-/** The plus that starts a session in the open session's group, with or without a strip beside it. */
 function NewInGroupMenu(props: {
   readonly onNew: (kind: NewSessionKind) => void;
   readonly unavailable?: NewSessionUnavailable | undefined;
@@ -583,7 +582,7 @@ function GroupTabStrip(props: GroupTabsProps) {
   );
 }
 
-/** A group with one session keeps its title and gains the strip's plus, inside the strip's styling scope. */
+// data-group-tabs keeps the plus ghost under a custom theme (index.css exempts it from the filled toolbar controls)
 export function SoloGroupNew(props: {
   readonly onNew: (kind: NewSessionKind) => void;
   readonly unavailable?: NewSessionUnavailable | undefined;

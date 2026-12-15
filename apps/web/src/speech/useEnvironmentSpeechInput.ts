@@ -110,7 +110,7 @@ type HookInput = {
         readonly readStoredText: () => string | null;
         readonly commitStoredText: (text: string) => void;
         readonly open: () => void;
-        readonly submit?: ((text: string) => void | Promise<unknown>) | undefined;
+        readonly submit?: ((text: string) => void | false | Promise<unknown>) | undefined;
       }
     | undefined;
 };

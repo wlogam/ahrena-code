@@ -62,7 +62,7 @@ export type VoiceInputTarget = {
   readonly persistent: boolean;
   readonly open: (() => void) | null;
   /** Sends the draft as its editor's own Send would, even while that editor is off screen. */
-  readonly submit?: ((text: string) => void | Promise<unknown>) | null | undefined;
+  readonly submit?: ((text: string) => void | false | Promise<unknown>) | null | undefined;
   readonly readDraft: () => DraftInput | null;
   readonly commitDraft: (text: string, selection: DraftInput["selection"]) => void;
   readonly readContext: () => VoiceRecordingContext;
@@ -343,6 +343,9 @@ export class VoiceInputSession {
     return this.queueSubmission(target.ownerKey, (text) => {
       void Promise.resolve()
         .then(() => submit(text))
+        .then((sent) => {
+          if (sent === false) throw new Error("not sent");
+        })
         .catch(() => {
           toastManager.add({
             type: "error",
