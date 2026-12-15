@@ -110,6 +110,7 @@ it("offers Settled in the More menu between Snoozed and Idle, each with its coun
 });
 
 it("sets More in the type size of the status tabs", async () => {
+  await page.viewport(1280, 800);
   const { element } = mountTabs();
   await using _screen = await render(element, PROPS_ONLY_TABS_NO_ROUTER);
   const size = (element: Element) => getComputedStyle(element).fontSize;

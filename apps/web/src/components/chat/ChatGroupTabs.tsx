@@ -14,7 +14,15 @@ import {
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { memo, useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import {
+  memo,
+  useEffect,
+  useEffectEvent,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import {
@@ -113,6 +121,8 @@ function ConnectedGroupTabs(props: {
   fallback: ReactNode;
   showFallback: boolean;
   actions: ReactNode;
+  onOpenThreadMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
+  menuTriggerRef?: RefObject<HTMLButtonElement | null> | undefined;
   onNewTerminal?: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -345,6 +355,8 @@ function ConnectedGroupTabs(props: {
         <GroupTabs
           renderDetails={renderDetails}
           actions={props.actions}
+          {...(props.onOpenThreadMenu ? { onOpenThreadMenu: props.onOpenThreadMenu } : {})}
+          {...(props.menuTriggerRef ? { menuTriggerRef: props.menuTriggerRef } : {})}
           label={view.label}
           tabs={tabs}
           activeId={view.activeId}
@@ -413,6 +425,8 @@ interface ChatGroupTabsProps {
   readonly fallback: ReactNode;
   readonly showFallback: boolean;
   readonly actions: ReactNode;
+  readonly onOpenThreadMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
+  readonly menuTriggerRef?: RefObject<HTMLButtonElement | null> | undefined;
   readonly onNewTerminal?: (() => void) | undefined;
 }
 

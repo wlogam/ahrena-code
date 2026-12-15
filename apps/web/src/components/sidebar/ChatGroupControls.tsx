@@ -170,7 +170,13 @@ export function ChatStatusTabs(props: {
         </div>
         <Menu>
           <MenuTrigger
-            render={<Button variant="ghost" size="sm" aria-label={gt`More status filters`} />}
+            render={
+              <button
+                type="button"
+                aria-label={gt`More status filters`}
+                className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-2 text-2xs text-muted-foreground outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&_svg]:size-3"
+              />
+            }
           >
             {gt`More`}
             {moreSelected ? (

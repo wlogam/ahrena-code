@@ -178,6 +178,7 @@ export const ChatHeader = memo(function ChatHeader({
   const renameCommittedRef = useRef(false);
   const titleButtonRef = useRef<HTMLButtonElement>(null);
   const threadActionsRef = useRef<HTMLButtonElement>(null);
+  const tabMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const startRename = () => {
     if (
       !isServerThread ||
@@ -193,7 +194,9 @@ export const ChatHeader = memo(function ChatHeader({
   };
   const closeRename = () => {
     flushSync(() => setRenaming(null));
-    (titleButtonRef.current ?? threadActionsRef.current)?.focus({ preventScroll: true });
+    [titleButtonRef.current, tabMenuTriggerRef.current, threadActionsRef.current]
+      .find((trigger) => trigger?.checkVisibility())
+      ?.focus({ preventScroll: true });
   };
   const commitRename = (title: string) => {
     setRenaming(null);
@@ -228,7 +231,7 @@ export const ChatHeader = memo(function ChatHeader({
     onFind: onFindInThread,
     canShareWithGuest,
   });
-  const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
+  const openMenuFromTitle = (event: ReactMouseEvent<HTMLElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;
     const rect = event.currentTarget.getBoundingClientRect();
     openMenu({ x: rect.left, y: rect.bottom + 4 }, contextMenuSourceOf(event));
@@ -364,7 +367,7 @@ export const ChatHeader = memo(function ChatHeader({
           aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
           aria-haspopup="menu"
           onClick={openMenuFromTitle}
-          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground sm:hidden focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       }
       label={gt`Thread actions`}
@@ -455,6 +458,8 @@ export const ChatHeader = memo(function ChatHeader({
           environmentId={activeThreadEnvironmentId}
           threadId={activeThreadId}
           title={activeThreadTitle}
+          menuTriggerRef={tabMenuTriggerRef}
+          {...(isServerThread ? { onOpenThreadMenu: openMenuFromTitle } : {})}
           fallback={titleItem}
           showFallback={isRenamingTitle}
           actions={

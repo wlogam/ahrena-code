@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -24,6 +25,7 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/button";
 import { NewSessionMenuItems } from "./NewSessionMenu";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { ThreadHoverCardTrigger } from "./ThreadHoverCard";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
 
@@ -54,6 +56,8 @@ export interface GroupTabsProps {
   readonly unavailable?: NewSessionUnavailable;
   readonly renderDetails?: (id: string) => ReactNode;
   readonly actions?: ReactNode;
+  readonly onOpenThreadMenu?: (event: MouseEvent<HTMLElement>) => void;
+  readonly menuTriggerRef?: RefObject<HTMLButtonElement | null>;
 }
 
 interface StripOverflow {
@@ -163,6 +167,9 @@ function focusSiblingTab(event: KeyboardEvent<HTMLElement>) {
   target?.focus();
 }
 
+const tabActionClassName =
+  "inline-flex h-full shrink-0 cursor-pointer items-center rounded-md bg-transparent text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
 const FOCUS_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 
 function GroupTab(props: {
@@ -172,9 +179,11 @@ function GroupTab(props: {
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onOpenMenu: (target: TabMenuTarget) => void;
+  onOpenThreadMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
+  menuTriggerRef?: RefObject<HTMLButtonElement | null> | undefined;
 }) {
   const gt = useGT();
-  const { tab, selected } = props;
+  const { tab, selected, onOpenThreadMenu, menuTriggerRef } = props;
   const dimmed = tab.archived || tab.settled || tab.settling;
   const canClose = !dimmed;
   if (tab.loading && !selected) {
@@ -233,20 +242,41 @@ function GroupTab(props: {
       ) : (
         tabButton
       )}
-      {canClose ? (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabIndex={-1}
-          aria-label={
-            tab.draft
-              ? gt`Discard draft: ${{ title: tab.title }}`
-              : gt`Settle chat: ${{ title: tab.title }}`
-          }
-          onClick={() => props.onClose(tab.id)}
+      {selected && onOpenThreadMenu ? (
+        <button
+          ref={menuTriggerRef}
+          type="button"
+          aria-haspopup="menu"
+          aria-label={gt`Thread actions for ${{ title: tab.title }}`}
+          onClick={(event) => onOpenThreadMenu(event)}
+          className={cn(
+            tabActionClassName,
+            "px-0.5 opacity-0 transition-opacity group-hover/tab:opacity-100 focus-visible:opacity-100",
+          )}
         >
-          {tab.draft ? <XIcon /> : <CheckIcon />}
-        </Button>
+          <ChevronDownIcon aria-hidden className="size-3" />
+        </button>
+      ) : null}
+      {canClose ? (
+        <SharedTooltipTrigger
+          side="bottom"
+          render={
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={
+                tab.draft
+                  ? gt`Discard draft: ${{ title: tab.title }}`
+                  : gt`Settle chat: ${{ title: tab.title }}`
+              }
+              onClick={() => props.onClose(tab.id)}
+              className={cn(tabActionClassName, "px-1.5")}
+            />
+          }
+          label={tab.draft ? gt`Discard draft` : gt`Settle thread`}
+        >
+          {tab.draft ? <XIcon className="size-3" /> : <CheckIcon className="size-3" />}
+        </SharedTooltipTrigger>
       ) : null}
     </div>
   );
@@ -263,7 +293,7 @@ function MoreTabsMenu(props: { cutTabs: readonly GroupTabItem[]; onSelect: (id: 
         render={
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             aria-label={gt`${plural(
               { count },
               {
@@ -475,7 +505,7 @@ function GroupTabStrip(props: GroupTabsProps) {
         {overflow.canScrollLeft ? (
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={gt`Scroll tabs left`}
             onClick={() => scroll(-1)}
           >
@@ -500,13 +530,15 @@ function GroupTabStrip(props: GroupTabsProps) {
               onSelect={props.onSelect}
               onClose={(id) => (tab.draft ? props.onDiscard(id) : props.onSettle(id))}
               onOpenMenu={setMenuTarget}
+              onOpenThreadMenu={props.onOpenThreadMenu}
+              menuTriggerRef={props.menuTriggerRef}
             />
           ))}
         </div>
         {overflow.canScrollRight ? (
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={gt`Scroll tabs right`}
             onClick={() => scroll(1)}
           >
@@ -517,7 +549,7 @@ function GroupTabStrip(props: GroupTabsProps) {
       </div>
       <Menu>
         <MenuTrigger
-          render={<Button variant="ghost" size="icon-xs" aria-label={gt`New chat in group`} />}
+          render={<Button variant="ghost" size="icon-sm" aria-label={gt`New chat in group`} />}
         >
           <PlusIcon />
         </MenuTrigger>
