@@ -85,7 +85,15 @@ function holdRpc<Input>(method: string, end: Effect.Effect<never, Error>) {
   return { calls, release, [Symbol.dispose]: () => answer[Symbol.dispose]() };
 }
 
-// The socket is the only fake layer.
+// The socket and the on-device speech platform are the only fake layers.
+vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
+  const [actual, { fakeDriver }, Layer] = await Promise.all([
+    importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+    import("../../test/fakeEnvironment"),
+    import("effect/Layer"),
+  ]);
+  return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+});
 vi.mock("~/speech/appleSpeech", () => ({ useAppleSpeechLocales: () => ["en-US"] }));
 vi.mock("~/speech/browserVoiceInput", () => ({
   createAppleSpeechVoiceInputPlatform: () => ({
@@ -105,14 +113,6 @@ vi.mock("~/speech/browserVoiceInput", () => ({
     throw new Error("only on-device dictation is used here");
   },
 }));
-vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
-  const [actual, { fakeDriver }, Layer] = await Promise.all([
-    importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
-    import("../../test/fakeEnvironment"),
-    import("effect/Layer"),
-  ]);
-  return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
-});
 
 // Null runs the real compression; a test sets it to hold an image in preparation.
 const compression = vi.hoisted(() => ({ gate: null as Promise<void> | null }));
