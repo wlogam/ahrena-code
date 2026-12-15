@@ -1052,6 +1052,7 @@ async function renderDraggableChatGroups(cleanup: DisposableStack) {
   );
   cleanup.defer(() => void screen.unmount());
   await expect.element(screen.getByText("Card 1", { exact: true })).toBeVisible();
+  await document.fonts.ready;
   const rowOf = (id: string) =>
     screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${id}"]`)!;
   const pointer = (type: string, point: { x: number; y: number }, buttons = 1) =>
@@ -1076,8 +1077,8 @@ async function renderDraggableChatGroups(cleanup: DisposableStack) {
       rowOf(keyOf(a!)).dispatchEvent(pointer("pointerdown", at));
     },
     moveTo: async (rowId: string) => {
-      const target = centerOf(rowOf(rowId));
       for (let step = 1; step <= 8; step += 1) {
+        const target = centerOf(rowOf(rowId));
         at = {
           x: at.x + (target.x - at.x) / (9 - step),
           y: at.y + (target.y - at.y) / (9 - step),
@@ -1243,7 +1244,7 @@ describe("Ahrena chat groups", () => {
     await drag.moveTo("chat-group:infra");
     const rect = card.getBoundingClientRect();
     expect(Math.abs(rect.top + rect.height / 2 - drag.pointerY())).toBeLessThan(4);
-    await drag.release();
+    await userEvent.keyboard("{Escape}");
   });
 
   it("opens a collapsed group while a card hovers it and closes it when the card leaves", async () => {
@@ -1259,11 +1260,12 @@ describe("Ahrena chat groups", () => {
     await drag.moveTo("chat-group:");
     await act(() => vi.advanceTimersByTimeAsync(600));
     expect(rowOf("chat-group:infra").getAttribute("aria-expanded")).toBe("false");
-    await drag.release();
+    await userEvent.keyboard("{Escape}");
     expect(getClientSettings().sidebarChatGroups.map((group) => group.threadKeys)).toEqual([
       [keys.a, keys.a2],
       [keys.b],
     ]);
+    expect(getClientSettings().sidebarChatGroups[1]?.collapsed).toBe(true);
   });
 
   it("drops the card into the hovered group and keeps keyboard focus on it", async () => {
@@ -1273,11 +1275,12 @@ describe("Ahrena chat groups", () => {
     await drag.moveTo("chat-group:infra");
     await act(() => vi.advanceTimersByTimeAsync(600));
     await drag.release();
+    await act(() => vi.advanceTimersByTimeAsync(50));
     expect(getClientSettings().sidebarChatGroups.map((group) => group.threadKeys)).toEqual([
       [keys.a2],
       [keys.b, keys.a],
     ]);
-    await expect.poll(() => document.activeElement?.getAttribute("data-sidebar-row")).toBe(keys.a);
+    expect(document.activeElement?.getAttribute("data-sidebar-row")).toBe(keys.a);
     await userEvent.keyboard("{ArrowDown}");
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement).not.toBe(rowOf(keys.a));

@@ -302,6 +302,7 @@ export function ChatGroupHeader(props: {
   group: ChatGroup;
   members: readonly EnvironmentThreadShell[];
   expanded: boolean;
+  dropTarget?: boolean;
   now: string;
   projects: readonly { ref: ScopedProjectRef; label: string }[];
   onNewThread: (project: ScopedProjectRef, kind: NewSessionProvider) => void;
@@ -340,7 +341,7 @@ export function ChatGroupHeader(props: {
       ref={setNodeRef}
       className={cn(
         "mt-2 flex list-none items-center rounded-md",
-        isOver && "bg-primary/10 ring-1 ring-primary",
+        (isOver || props.dropTarget) && "bg-primary/10 ring-1 ring-primary",
       )}
     >
       <Button

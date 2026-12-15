@@ -1,4 +1,9 @@
-import { closestCenter, type CollisionDetection, type Modifier } from "@dnd-kit/core";
+import {
+  closestCenter,
+  pointerWithin,
+  type CollisionDetection,
+  type Modifier,
+} from "@dnd-kit/core";
 import type { SortingStrategy } from "@dnd-kit/sortable";
 import {
   resolveSidebarDropTarget,
@@ -92,6 +97,12 @@ export function createSidebarCollisionDetection(
     return [{ id: valid ? nearest : active.id }];
   };
 }
+
+// A group opens under a held card and shifts the rows below it; the pointer names the target the user sees.
+export const chatGroupCollisionDetection: CollisionDetection = (args) => {
+  const under = pointerWithin(args)[0];
+  return under ? [under] : closestCenter(args).slice(0, 1);
+};
 
 export function createSidebarSortingStrategy(input: {
   items: readonly SidebarListItem[];

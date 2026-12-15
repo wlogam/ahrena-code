@@ -20,6 +20,7 @@ import {
   groupChats,
   latestChatToOpen,
   moveChatsToGroup,
+  PINNED_CHAT_GROUP_ID,
   RECENT_CHAT_GROUP_ID,
   type ChatListSort,
   type ChatStatusFilter,
@@ -262,6 +263,7 @@ import {
   type SidebarSection,
 } from "./Sidebar.logic";
 import {
+  chatGroupCollisionDetection,
   createSidebarCollisionDetection,
   createSidebarSortingStrategy,
   restrictBelowSidebarLabel,
@@ -981,6 +983,8 @@ const SIDEBAR_AUTO_SCROLL: AutoScrollOptions = { threshold: { x: 0, y: 0.05 }, a
 
 const SIDEBAR_DRAG_LABEL_HEIGHT = 24;
 
+const CHAT_GROUP_DRAG_PEEK_MS = 500;
+
 const threadSearchResultId = (index: number) => `sidebar-thread-search-result-${index}`;
 
 // Continuations that outlive a render read the open thread from the router.
@@ -1170,6 +1174,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     readonly targetSection: SidebarListSection | null;
     readonly contextDrag: boolean;
   } | null>(null);
+  const [dragOverGroupId, setDragOverGroupId] = useState<string | null>(null);
+  const [peekGroupId, setPeekGroupId] = useState<string | null>(null);
+  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dragSensorRef = useRef<SidebarPointerSensor | null>(null);
   const contextDragKeyRef = useRef<string | null>(null);
   const dragScrollRef = useRef<{
@@ -2012,6 +2019,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const finishThreadDrag = (started: boolean) => {
     dragSensorRef.current = null;
     contextDragKeyRef.current = null;
+    clearTimeout(peekTimerRef.current);
+    setDragOverGroupId(null);
+    setPeekGroupId(null);
     const scroll = dragScrollRef.current;
     dragScrollRef.current = null;
     endThreadContextDrag();
@@ -2351,7 +2361,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     previousShelfLayoutKeyRef.current = shelfLayoutKey;
     listMotionRef.current?.update(listMotionPass.animate && shelvesUnchanged);
   }, [listMotionPass, shelfLayoutKey]);
+  const hoverChatGroup = (overId: string | null) => {
+    const entry =
+      overId === null
+        ? undefined
+        : visibleChatOrganization?.find((candidate) =>
+            overId.startsWith("chat-group:")
+              ? candidate.group.id === overId.slice("chat-group:".length)
+              : candidate.members.some((thread) => threadShellKey(thread) === overId),
+          );
+    const groupId = entry && entry.group.id !== PINNED_CHAT_GROUP_ID ? entry.group.id : null;
+    setDragOverGroupId(groupId);
+    if (groupId !== null && groupId === peekGroupId) return;
+    clearTimeout(peekTimerRef.current);
+    setPeekGroupId(null);
+    if (groupId === null || !entry?.group.collapsed) return;
+    peekTimerRef.current = setTimeout(() => setPeekGroupId(groupId), CHAT_GROUP_DRAG_PEEK_MS);
+  };
   const handleThreadDragOver = (event: DragOverEvent) => {
+    if (chatGroupsEnabled && !isContextDrag) {
+      hoverChatGroup(event.over ? String(event.over.id) : null);
+      return;
+    }
     const target = event.over
       ? resolveSidebarDropTarget(sidebarListItems, String(event.active.id), String(event.over.id))
       : null;
@@ -2363,7 +2394,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : { ...current, targetSection: target?.section ?? null },
     );
   };
-  const sortableIds = sidebarListItems.map(sidebarListItemId);
+  const sortableIds = [
+    ...sidebarListItems.map(sidebarListItemId),
+    // A droppable outside the items would zero the dragged row's transform and drop it from the pointer.
+    ...(chatGroupsEnabled
+      ? (visibleChatOrganization ?? []).map((entry) => `chat-group:${entry.group.id}`)
+      : []),
+  ];
   const sidebarSortingStrategy = createSidebarSortingStrategy({
     items: sidebarListItems,
     enabled: !isContextDrag && !chatGroupsEnabled,
@@ -2383,7 +2420,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const draggedFromSection = dragState?.activeSection;
   const dragActivationY = dragState?.activationY;
   const dndCollisionDetection = (() => {
-    if (chatGroupsEnabled && !isContextDrag) return createSidebarCollisionDetection(() => true);
+    if (chatGroupsEnabled && !isContextDrag) return chatGroupCollisionDetection;
     if (draggedThreadKey === undefined || draggedFromSection === undefined)
       return createSidebarCollisionDetection(() => true);
     const source = threadByKey.get(draggedThreadKey);
@@ -2427,6 +2464,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           groupId || null,
         ),
       }));
+      const movedKey = String(event.active.id);
+      // The row changes group and remounts, which leaves focus on the body.
+      requestAnimationFrame(() =>
+        threadListRef.current
+          ?.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(movedKey)}"]`)
+          ?.focus({ preventScroll: true }),
+      );
       return;
     }
     if (projectFolders !== null) return;
@@ -3932,7 +3976,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
                           isPinned={thread.pinnedAt != null}
                           dropVerb={
-                            dragState?.activeKey === threadKey
+                            dragState?.activeKey === threadKey && !chatGroupsEnabled
                               ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
                               : null
                           }
@@ -4015,7 +4059,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     if (visibleChatOrganization) {
                       if (isSearchingThreads) items.length = 0;
                       for (const entry of visibleChatOrganization) {
-                        const expanded = !entry.group.collapsed;
+                        const expanded = !entry.group.collapsed || peekGroupId === entry.group.id;
                         const sortedAsOneList = entry.group.id === RECENT_CHAT_GROUP_ID;
                         const settledFolder = entry.group.id.startsWith(
                           SETTLED_FOLDER_GROUP_PREFIX,
@@ -4035,6 +4079,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               group={entry.group}
                               members={entry.members}
                               expanded={expanded}
+                              dropTarget={dragOverGroupId === entry.group.id}
                               now={chatGroupsNow}
                               onOpenLatest={() => openLatestChat(entry.members)}
                               projects={projects
