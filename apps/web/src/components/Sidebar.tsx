@@ -113,6 +113,7 @@ import {
   SettingsIcon,
 } from "lucide-react";
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useReducer,
@@ -1171,6 +1172,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     readonly activeSection: SidebarListSection;
     readonly occurredAt: string;
     readonly activationY: number | null;
+    readonly activeHeight: number | null;
     readonly targetSection: SidebarListSection | null;
     readonly contextDrag: boolean;
   } | null>(null);
@@ -2245,6 +2247,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       occurredAt: new Date().toISOString(),
       activationY:
         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
+      activeHeight:
+        list
+          ?.querySelector(`[data-sidebar-row="${CSS.escape(activeKey)}"]`)
+          ?.closest("li")
+          ?.getBoundingClientRect().height ?? null,
     });
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
@@ -2469,7 +2476,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       requestAnimationFrame(() =>
         threadListRef.current
           ?.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(movedKey)}"]`)
-          ?.focus({ preventScroll: true }),
+          ?.focus({ preventScroll: true, focusVisible: false }),
       );
       return;
     }
@@ -3922,121 +3929,145 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             ? "card"
                             : "slim";
                       return (
-                        <SortableThreadRow
-                          key={threadKey}
-                          sortableId={threadKey}
-                          contextDrag={isSearchingThreads || isContextDrag}
-                          sortableDisabled={
-                            renamingThreadKey === threadKey ||
-                            (!chatGroupsEnabled && !draggableThreadKeys.has(threadKey)) ||
-                            groupLabelByKey !== null ||
-                            optimisticDrop !== null
-                          }
-                          thread={thread}
-                          variant={rowVariant}
-                          organizationStatus={chatGroupsEnabled}
-                          groupLabel={groupLabelByKey?.get(threadKey) ?? null}
-                          search={
-                            isSearchingThreads
-                              ? {
-                                  query: threadSearchQuery,
-                                  resultId: threadSearchResultId(
-                                    threadSearchResultKeys.indexOf(threadKey),
-                                  ),
-                                  highlighted:
-                                    threadSearchResultKeys[activeSearchResultIndex] === threadKey,
-                                  scrollIntoView:
-                                    scrollActiveSearchResult &&
-                                    threadSearchResultKeys[activeSearchResultIndex] === threadKey,
-                                  onHighlight: () => {
-                                    setScrollActiveSearchResult(false);
-                                    setSearchHighlightKey(threadKey);
-                                  },
-                                  onSelect: () => selectThreadSearchResult(thread),
-                                }
-                              : undefined
-                          }
-                          layout={rowLayout}
-                          navigationParent={
-                            folderRow ??
-                            (section === "working" || section === "snoozed"
-                              ? `shelf:${section}`
-                              : undefined)
-                          }
-                          variantAction={
-                            section === "snoozed"
-                              ? "unsnooze"
-                              : section === "settled"
-                                ? "unsettle"
-                                : "settle"
-                          }
-                          settlementSupported={serverConfigs.has(thread.environmentId)}
-                          snoozeSupported={serverConfigs.has(thread.environmentId)}
-                          pinningSupported={serverConfigs.has(thread.environmentId)}
-                          multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
-                          isPinned={thread.pinnedAt != null}
-                          dropVerb={
-                            dragState?.activeKey === threadKey && !chatGroupsEnabled
-                              ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
-                              : null
-                          }
-                          dragOverPinned={
-                            dragState?.activeKey === threadKey && dragTargetSection === "pinned"
-                          }
-                          sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
-                          snoozeWakeLabelText={
-                            section === "snoozed" && thread.snoozedUntil != null
-                              ? snoozeWakeLabel(
-                                  thread.snoozedUntil,
-                                  { now: new Date().toISOString() },
-                                  messages,
-                                )
-                              : null
-                          }
-                          wokeAt={threadWokeAt(thread, { now: snoozeNow })}
-                          isActive={routeRowThreadKey === threadKey}
-                          revealRef={routeRowThreadKey === threadKey ? revealActiveRow : undefined}
-                          isRouteThread={routeThreadKey === threadKey}
-                          readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
-                          jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                          environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
-                          environmentMachine={
-                            environmentMachineById.get(thread.environmentId) ?? "server"
-                          }
-                          project={
-                            projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null
-                          }
-                          projectIconFallbacks={projectIconFallbacksByKey.get(
-                            `${thread.environmentId}:${thread.projectId}`,
-                          )}
-                          projectDisplayName={
-                            projectDisplayNameByKey.get(
+                        <Fragment key={threadKey}>
+                          {chatGroupsEnabled &&
+                          dragState?.activeKey === threadKey &&
+                          dragState.activeHeight !== null ? (
+                            <li
+                              aria-hidden
+                              data-chat-drag-origin
+                              className="pointer-events-none -mb-px h-0 list-none"
+                            >
+                              <div
+                                className="rounded-md border border-dashed border-sidebar-border"
+                                style={{ height: dragState.activeHeight }}
+                              />
+                            </li>
+                          ) : null}
+                          <SortableThreadRow
+                            sortableId={threadKey}
+                            contextDrag={isSearchingThreads || isContextDrag}
+                            sortableDisabled={
+                              renamingThreadKey === threadKey ||
+                              (!chatGroupsEnabled && !draggableThreadKeys.has(threadKey)) ||
+                              groupLabelByKey !== null ||
+                              optimisticDrop !== null
+                            }
+                            thread={thread}
+                            variant={rowVariant}
+                            organizationStatus={chatGroupsEnabled}
+                            groupLabel={groupLabelByKey?.get(threadKey) ?? null}
+                            search={
+                              isSearchingThreads
+                                ? {
+                                    query: threadSearchQuery,
+                                    resultId: threadSearchResultId(
+                                      threadSearchResultKeys.indexOf(threadKey),
+                                    ),
+                                    highlighted:
+                                      threadSearchResultKeys[activeSearchResultIndex] === threadKey,
+                                    scrollIntoView:
+                                      scrollActiveSearchResult &&
+                                      threadSearchResultKeys[activeSearchResultIndex] === threadKey,
+                                    onHighlight: () => {
+                                      setScrollActiveSearchResult(false);
+                                      setSearchHighlightKey(threadKey);
+                                    },
+                                    onSelect: () => selectThreadSearchResult(thread),
+                                  }
+                                : undefined
+                            }
+                            layout={rowLayout}
+                            navigationParent={
+                              folderRow ??
+                              (section === "working" || section === "snoozed"
+                                ? `shelf:${section}`
+                                : undefined)
+                            }
+                            variantAction={
+                              section === "snoozed"
+                                ? "unsnooze"
+                                : section === "settled"
+                                  ? "unsettle"
+                                  : "settle"
+                            }
+                            settlementSupported={serverConfigs.has(thread.environmentId)}
+                            snoozeSupported={serverConfigs.has(thread.environmentId)}
+                            pinningSupported={serverConfigs.has(thread.environmentId)}
+                            multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
+                            isPinned={thread.pinnedAt != null}
+                            dropVerb={
+                              dragState?.activeKey === threadKey && !chatGroupsEnabled
+                                ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
+                                : null
+                            }
+                            dragOverPinned={
+                              dragState?.activeKey === threadKey && dragTargetSection === "pinned"
+                            }
+                            sweepAction={
+                              actionSweep?.keys.has(threadKey) ? actionSweep.action : null
+                            }
+                            snoozeWakeLabelText={
+                              section === "snoozed" && thread.snoozedUntil != null
+                                ? snoozeWakeLabel(
+                                    thread.snoozedUntil,
+                                    { now: new Date().toISOString() },
+                                    messages,
+                                  )
+                                : null
+                            }
+                            wokeAt={threadWokeAt(thread, { now: snoozeNow })}
+                            isActive={routeRowThreadKey === threadKey}
+                            revealRef={
+                              routeRowThreadKey === threadKey ? revealActiveRow : undefined
+                            }
+                            isRouteThread={routeThreadKey === threadKey}
+                            readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
+                            jumpLabel={
+                              showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null
+                            }
+                            environmentLabel={
+                              environmentLabelById.get(thread.environmentId) ?? null
+                            }
+                            environmentMachine={
+                              environmentMachineById.get(thread.environmentId) ?? "server"
+                            }
+                            project={
+                              projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
+                              null
+                            }
+                            projectIconFallbacks={projectIconFallbacksByKey.get(
                               `${thread.environmentId}:${thread.projectId}`,
-                            ) ?? null
-                          }
-                          providerEntryByInstanceId={
-                            providerEntriesByEnvironment.get(thread.environmentId) ??
-                            EMPTY_PROVIDER_ENTRIES
-                          }
-                          timestampFormat={timestampFormat}
-                          onThreadClick={handleThreadClickStable}
-                          onThreadActivate={navigateToThread}
-                          onStartRename={startThreadRename}
-                          onRenameTitleChange={setRenamingTitle}
-                          onCommitRename={commitThreadRename}
-                          onCancelRename={cancelThreadRename}
-                          isRenaming={renamingThreadKey === threadKey}
-                          renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
-                          onContextMenu={handleThreadContextMenu}
-                          onSettle={attemptSettleStable}
-                          onActionSweepStart={startActionSweep}
-                          onUnsettle={attemptUnsettle}
-                          onSnooze={attemptSnooze}
-                          onUnsnooze={attemptUnsnooze}
-                          onUnpin={attemptUnpin}
-                          onAcknowledgeWoke={acknowledgeWoke}
-                          onFileDropThreads={handleThreadFileDrop}
-                        />
+                            )}
+                            projectDisplayName={
+                              projectDisplayNameByKey.get(
+                                `${thread.environmentId}:${thread.projectId}`,
+                              ) ?? null
+                            }
+                            providerEntryByInstanceId={
+                              providerEntriesByEnvironment.get(thread.environmentId) ??
+                              EMPTY_PROVIDER_ENTRIES
+                            }
+                            timestampFormat={timestampFormat}
+                            onThreadClick={handleThreadClickStable}
+                            onThreadActivate={navigateToThread}
+                            onStartRename={startThreadRename}
+                            onRenameTitleChange={setRenamingTitle}
+                            onCommitRename={commitThreadRename}
+                            onCancelRename={cancelThreadRename}
+                            isRenaming={renamingThreadKey === threadKey}
+                            renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
+                            onContextMenu={handleThreadContextMenu}
+                            onSettle={attemptSettleStable}
+                            onActionSweepStart={startActionSweep}
+                            onUnsettle={attemptUnsettle}
+                            onSnooze={attemptSnooze}
+                            onUnsnooze={attemptUnsnooze}
+                            onUnpin={attemptUnpin}
+                            onAcknowledgeWoke={acknowledgeWoke}
+                            onFileDropThreads={handleThreadFileDrop}
+                          />
+                        </Fragment>
                       );
                     };
                     const from = isContextDrag ? null : (dragState?.activeSection ?? null);
