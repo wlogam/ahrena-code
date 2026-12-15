@@ -1,7 +1,7 @@
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
 import { msg, useGT, useMessages } from "gt-react";
-import { CheckIcon, MicIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, CheckIcon, MicIcon, XIcon } from "lucide-react";
 import { useEffect, useState, type PointerEvent, type ReactElement } from "react";
 
 import { VoiceInputErrorPill } from "./VoiceInputErrorPill";
@@ -166,6 +166,8 @@ export function ComposerSpeechRecordingPill(props: {
   onStop(): void;
   onCancel(): void;
   onSkipPostProcessing(): void;
+  /** Offers Finish and send beside Finish, for a recording whose editor is off screen. */
+  onFinishAndSend?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -258,6 +260,21 @@ export function ComposerSpeechRecordingPill(props: {
             className="shrink-0"
           >
             {starting ? <Spinner aria-hidden /> : <CheckIcon />}
+          </Button>
+        </ShortcutTooltip>
+      ) : null}
+      {showRecordingLayout && props.onFinishAndSend ? (
+        <ShortcutTooltip label={gt`Finish and send`}>
+          <Button
+            type="button"
+            size={compact ? "icon-xs-pill" : "icon-sm-pill"}
+            aria-label={gt`Finish and send`}
+            disabled={starting}
+            onPointerDown={keepFocus}
+            onClick={props.onFinishAndSend}
+            className="shrink-0"
+          >
+            <ArrowUpIcon />
           </Button>
         </ShortcutTooltip>
       ) : null}

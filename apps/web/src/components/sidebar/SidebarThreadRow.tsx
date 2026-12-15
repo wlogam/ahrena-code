@@ -53,6 +53,7 @@ import {
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
+  MicIcon,
   PinIcon,
   PinOffIcon,
   SquarePenIcon,
@@ -158,6 +159,7 @@ import {
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
+import { useVoiceRecordingInto } from "../../speech/voiceInputSession";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -180,6 +182,15 @@ function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: Mess
   const parts = formatRelativeTime(timestamp, nowMs, resolve);
   if (parts === null) return "";
   return parts.suffix === null ? resolve(msg({ context: "relative time" })`now`) : parts.value;
+}
+
+function RecordingLabel() {
+  return (
+    <span className="inline-flex items-center gap-1 font-medium text-destructive">
+      <MicIcon aria-hidden className="size-3.5 shrink-0" />
+      <T context="voice input status">Recording</T>
+    </span>
+  );
 }
 
 function PendingSyncLabel() {
@@ -813,6 +824,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   } = props;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
+  const dictating = useVoiceRecordingInto(threadKey);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,
@@ -1099,6 +1111,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     shouldRecede &&
       (status === "preparing" || status === "working") &&
       "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
+    dictating && "ring-1 ring-inset ring-destructive/70",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1450,7 +1463,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </SharedTooltipTrigger>
     ) : null;
   // The status takes the time's place, wherever the layout puts the time.
-  const statusNode = pendingSync ? (
+  const statusNode = dictating ? (
+    <RecordingLabel />
+  ) : pendingSync ? (
     <PendingSyncLabel />
   ) : topStatus ? (
     isWokeStatus ? (
@@ -1784,7 +1799,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     snoozeMenuOpen && !isWoke && "pointer-events-none absolute right-0 opacity-0",
                   )}
                 >
-                  {pendingSync ? (
+                  {dictating ? (
+                    <span className="text-xs">
+                      <RecordingLabel />
+                    </span>
+                  ) : pendingSync ? (
                     <span className="text-xs">
                       <PendingSyncLabel />
                     </span>

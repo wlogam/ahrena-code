@@ -46,6 +46,7 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
           onStop={() => void session.stop()}
           onCancel={() => session.cancel()}
           onSkipPostProcessing={() => session.skipPostProcessing()}
+          onFinishAndSend={target.submit ? () => void session.finishAndSend() : undefined}
         />
       </div>
     </div>

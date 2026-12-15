@@ -716,7 +716,7 @@ it("sends nothing when no speech was transcribed", async () => {
   await using _screen = await recordIntoOffscreenThread();
   mocks.transcripts = ["   "];
   await page.getByRole("button", { name: "Finish and send" }).click();
-  await expect.element(page.getByText("No speech was detected.")).toBeVisible();
+  await expect.element(page.getByRole("status", { name: "No speech was detected." })).toBeVisible();
   expect(mocks.submit).not.toHaveBeenCalled();
   expect(mocks.storedDraft).toBe("Earlier text");
 });
