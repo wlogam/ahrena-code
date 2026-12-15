@@ -62,7 +62,7 @@ const mocks = vi.hoisted(() => ({
   draft: "",
   appleSpeech: false,
   storedDraft: "",
-  submit: vi.fn<(text: string) => void | Promise<unknown>>(),
+  submit: vi.fn<(text: string) => void | false | Promise<unknown>>(),
 }));
 
 vi.mock("../components/sidebar/mainAppLocation", () => ({
@@ -721,17 +721,9 @@ it("sends nothing when no speech was transcribed", async () => {
   expect(mocks.storedDraft).toBe("Earlier text");
 });
 
-it.each([
-  [
-    "throws",
-    () => {
-      throw new Error("offline");
-    },
-  ],
-  ["rejects", () => Promise.reject(new Error("offline"))],
-])("keeps the dictated text in the draft and reports it when the send %s", async (_name, fail) => {
+it("keeps the dictated text in the draft and reports it when the send rejects", async () => {
   await using _screen = await recordIntoOffscreenThread();
-  mocks.submit.mockImplementation(fail);
+  mocks.submit.mockRejectedValue(new Error("offline"));
   await page.getByRole("button", { name: "Finish and send" }).click();
   await vi.waitFor(() =>
     expect(vi.mocked(toastManager.add)).toHaveBeenCalledWith(
@@ -739,4 +731,15 @@ it.each([
     ),
   );
   expect(mocks.storedDraft).toBe("Earlier text dictated");
+});
+
+it("reports it when the origin thread declines to send", async () => {
+  await using _screen = await recordIntoOffscreenThread();
+  mocks.submit.mockReturnValue(false);
+  await page.getByRole("button", { name: "Finish and send" }).click();
+  await vi.waitFor(() =>
+    expect(vi.mocked(toastManager.add)).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "error" }),
+    ),
+  );
 });
