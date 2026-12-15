@@ -2023,7 +2023,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     contextDragKeyRef.current = null;
     clearTimeout(peekTimerRef.current);
     setDragOverGroupId(null);
-    setPeekGroupId(null);
     const scroll = dragScrollRef.current;
     dragScrollRef.current = null;
     endThreadContextDrag();
@@ -2456,28 +2455,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       },
     );
   })();
+  const clearChatGroupPeek = () => {
+    clearTimeout(peekTimerRef.current);
+    setPeekGroupId(null);
+  };
   const handleThreadDragEnd = (event: DragEndEvent) => {
     if (chatGroupsEnabled && !isContextDrag) {
       const target = String(event.collisions?.[0]?.id ?? event.over?.id ?? "");
-      if (!target) return;
+      if (!target) return clearChatGroupPeek();
       const groupId = target.startsWith("chat-group:")
         ? target.slice("chat-group:".length)
         : (chatGroups.find((group) => group.threadKeys.includes(target))?.id ?? "");
+      const movedKey = String(event.active.id);
+      // The desktop persists over IPC, so the new list lands after the write, not on the drop.
       void persistClientSettingsUpdate((current) => ({
         ...current,
-        sidebarChatGroups: moveChatsToGroup(
-          current.sidebarChatGroups,
-          [String(event.active.id)],
-          groupId || null,
-        ),
-      }));
-      const movedKey = String(event.active.id);
-      // The row changes group and remounts, which leaves focus on the body.
-      requestAnimationFrame(() =>
-        threadListRef.current
-          ?.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(movedKey)}"]`)
-          ?.focus({ preventScroll: true, focusVisible: false }),
-      );
+        sidebarChatGroups: moveChatsToGroup(current.sidebarChatGroups, [movedKey], groupId || null),
+      })).finally(() => {
+        setPeekGroupId(null);
+        // The row changes group and remounts, which leaves focus on the body.
+        requestAnimationFrame(() =>
+          threadListRef.current
+            ?.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(movedKey)}"]`)
+            ?.focus({ preventScroll: true, focusVisible: false }),
+        );
+      });
       return;
     }
     if (projectFolders !== null) return;
@@ -3885,6 +3887,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onDragStart={handleThreadDragStart}
               onDragOver={handleThreadDragOver}
               onDragEnd={handleThreadDragEnd}
+              onDragCancel={clearChatGroupPeek}
             >
               <SortableContext
                 items={isSearchingThreads ? threadSearchResultKeys : sortableIds}
