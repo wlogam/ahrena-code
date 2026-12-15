@@ -480,6 +480,26 @@ function TabActionsMenu(props: {
   );
 }
 
+/** The plus that starts a session in the open session's group, with or without a strip beside it. */
+export function NewInGroupMenu(props: {
+  readonly onNew: (kind: NewSessionKind) => void;
+  readonly unavailable?: NewSessionUnavailable | undefined;
+}) {
+  const gt = useGT();
+  return (
+    <Menu>
+      <MenuTrigger
+        render={<Button variant="ghost" size="icon-sm" aria-label={gt`New chat in group`} />}
+      >
+        <PlusIcon className="size-4 text-current opacity-80" />
+      </MenuTrigger>
+      <MenuPopup align="end" finalFocus={(closeType) => closeType === "keyboard"}>
+        <NewSessionMenuItems onSelect={props.onNew} unavailable={props.unavailable} />
+      </MenuPopup>
+    </Menu>
+  );
+}
+
 function GroupTabStrip(props: GroupTabsProps) {
   const gt = useGT();
   const area = workspaceAreaProps("group-tabs", 0.5, gt`Group sessions`);
@@ -547,16 +567,7 @@ function GroupTabStrip(props: GroupTabsProps) {
         ) : null}
         {cutTabs.length > 0 ? <MoreTabsMenu cutTabs={cutTabs} onSelect={props.onSelect} /> : null}
       </div>
-      <Menu>
-        <MenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={gt`New chat in group`} />}
-        >
-          <PlusIcon className="size-4 text-current opacity-80" />
-        </MenuTrigger>
-        <MenuPopup align="end" finalFocus={(closeType) => closeType === "keyboard"}>
-          <NewSessionMenuItems onSelect={props.onNew} unavailable={props.unavailable} />
-        </MenuPopup>
-      </Menu>
+      <NewInGroupMenu onNew={props.onNew} unavailable={props.unavailable} />
       {props.actions}
       <TabActionsMenu
         target={menuTarget}
@@ -569,6 +580,18 @@ function GroupTabStrip(props: GroupTabsProps) {
         onMove={props.onMove}
       />
     </div>
+  );
+}
+
+/** A group with one session keeps its title and gains the strip's plus, inside the strip's styling scope. */
+export function SoloGroupNew(props: {
+  readonly onNew: (kind: NewSessionKind) => void;
+  readonly unavailable?: NewSessionUnavailable | undefined;
+}) {
+  return (
+    <li className="flex shrink-0 items-center" data-group-tabs>
+      <NewInGroupMenu onNew={props.onNew} unavailable={props.unavailable} />
+    </li>
   );
 }
 

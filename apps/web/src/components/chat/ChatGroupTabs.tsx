@@ -64,7 +64,7 @@ import { openThreadWorkspaceDialog } from "../../state/threadWorkspace";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { GroupTabs } from "../GroupTabs";
+import { GroupTabs, SoloGroupNew } from "../GroupTabs";
 import { WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { GroupTabCardDetails } from "./GroupTabCardDetails";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -197,7 +197,55 @@ function ConnectedGroupTabs(props: {
     folders: props.folders,
     shellsReady,
   });
-  if (!view || props.showFallback) return props.fallback;
+  const activeProjectRef = active
+    ? scopeProjectRef(active.environmentId, active.projectId)
+    : (() => {
+        const session = draftSessions[draftIdByKey.get(activeKey) ?? ""];
+        return session ? scopeProjectRef(session.environmentId, session.projectId) : null;
+      })();
+  const startNew = (kind: NewSessionKind) => {
+    if (kind === "terminal") {
+      props.onNewTerminal?.();
+      return;
+    }
+    const projectRef = activeProjectRef;
+    if (!projectRef) return;
+    void handleNewThread(projectRef).then((opened) => {
+      if (!opened) return;
+      const selection = resolveNewSessionModelSelection(
+        kind,
+        projectRef.environmentId,
+        projectRef.projectId,
+      );
+      if (selection) {
+        useComposerDraftStore.getState().setModelSelection(opened.draftId, selection, {
+          explicit: true,
+        });
+      }
+      if (owner.kind !== "chat") return;
+      return persistClientSettingsUpdate((current) => ({
+        ...current,
+        sidebarChatGroups: moveChatsToGroup(
+          current.sidebarChatGroups,
+          [scopedThreadKey(scopeThreadRef(projectRef.environmentId, opened.threadId))],
+          owner.id,
+        ),
+      }));
+    });
+  };
+  if (props.showFallback) return props.fallback;
+  const unavailable = activeProjectRef
+    ? unavailableOf(activeProjectRef.environmentId, activeProjectRef.projectId)
+    : undefined;
+  if (!view) {
+    if (owner.kind !== "chat") return props.fallback;
+    return (
+      <>
+        {props.fallback}
+        <SoloGroupNew onNew={startNew} unavailable={unavailable} />
+      </>
+    );
+  }
   const tabs = view.tabs.map((tab) => (settling.has(tab.id) ? { ...tab, settling: true } : tab));
 
   const open = (id: string) => {
@@ -292,42 +340,6 @@ function ConnectedGroupTabs(props: {
     if (!ref) return;
     if (chatGroups === null) openThreadWorkspaceDialog(ref, "project");
     else setDialog({ kind: "move", ref });
-  };
-  const activeProjectRef = active
-    ? scopeProjectRef(active.environmentId, active.projectId)
-    : (() => {
-        const session = draftSessions[draftIdByKey.get(activeKey) ?? ""];
-        return session ? scopeProjectRef(session.environmentId, session.projectId) : null;
-      })();
-  const startNew = (kind: NewSessionKind) => {
-    if (kind === "terminal") {
-      props.onNewTerminal?.();
-      return;
-    }
-    const projectRef = activeProjectRef;
-    if (!projectRef) return;
-    void handleNewThread(projectRef).then((opened) => {
-      if (!opened) return;
-      const selection = resolveNewSessionModelSelection(
-        kind,
-        projectRef.environmentId,
-        projectRef.projectId,
-      );
-      if (selection) {
-        useComposerDraftStore.getState().setModelSelection(opened.draftId, selection, {
-          explicit: true,
-        });
-      }
-      if (view.kind !== "chat") return;
-      return persistClientSettingsUpdate((current) => ({
-        ...current,
-        sidebarChatGroups: moveChatsToGroup(
-          current.sidebarChatGroups,
-          [scopedThreadKey(scopeThreadRef(projectRef.environmentId, opened.threadId))],
-          view.groupId,
-        ),
-      }));
-    });
   };
   const renderDetails = (id: string) => {
     const thread = threads.find((candidate) => threadKeyOf(candidate) === id);

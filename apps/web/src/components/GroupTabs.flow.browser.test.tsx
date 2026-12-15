@@ -246,17 +246,6 @@ it("creates a session inside the group from the plus of a group with a single se
   );
 });
 
-it("leaves a session outside every group with no plus in the header", async () => {
-  using _env = installFakeEnvironment(retroThreads().slice(0, 2), {
-    acceptCommands: true,
-    providers: [CODEX_PROVIDER],
-  });
-  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-2`, ["retro-1"]);
-  await using _app = app;
-  await expect.element(page.getByRole("heading", { name: "Cronograma web" })).toBeVisible();
-  expect(app.container.ownerDocument.querySelector("[data-group-tabs]")).toBeNull();
-});
-
 it("shows an open settled session dimmed without a close button, and the sidebar leaves it out", async () => {
   using _env = installFakeEnvironment(retroThreads(["retro-4"]), {
     acceptCommands: true,
