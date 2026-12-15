@@ -220,6 +220,41 @@ it("hides the strip when one live session is left", async () => {
   await using _app = app;
   await userEvent.click(strip().getByRole("button", { name: "Settle chat: Spec do catálogo" }));
   await vi.waitFor(() => expect(strip().elements()).toHaveLength(0));
+  await expect
+    .element(
+      page.elementLocator(soloGroupHeader(app)).getByRole("button", { name: "New chat in group" }),
+    )
+    .toBeVisible();
+});
+
+it("creates a session inside the group from the plus of a group with a single session", async () => {
+  using _env = installFakeEnvironment(retroThreads().slice(0, 1), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`, ["retro-1"]);
+  await using _app = app;
+  expect(strip().elements()).toHaveLength(0);
+  await expect.element(page.getByRole("heading", { name: "Spec do catálogo" })).toBeVisible();
+  await userEvent.click(
+    page.elementLocator(soloGroupHeader(app)).getByRole("button", { name: "New chat in group" }),
+  );
+  await userEvent.click(page.getByRole("menuitem", { name: "Claude session" }));
+  await vi.waitFor(() => expect(path(router)).toMatch(/^\/draft\//));
+  await vi.waitFor(() =>
+    expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(2),
+  );
+});
+
+it("leaves a session outside every group with no plus in the header", async () => {
+  using _env = installFakeEnvironment(retroThreads().slice(0, 2), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-2`, ["retro-1"]);
+  await using _app = app;
+  await expect.element(page.getByRole("heading", { name: "Cronograma web" })).toBeVisible();
+  expect(app.container.ownerDocument.querySelector("[data-group-tabs]")).toBeNull();
 });
 
 it("shows an open settled session dimmed without a close button, and the sidebar leaves it out", async () => {
@@ -295,6 +330,8 @@ const newSessionFromStrip = async (app: { container: HTMLElement }, item: string
   );
   await userEvent.click(page.getByRole("menuitem", { name: item }));
 };
+const soloGroupHeader = (app: { container: HTMLElement }) =>
+  app.container.ownerDocument.querySelector<HTMLElement>("[data-group-tabs]")!;
 const draftProvider = (router: { state: { location: { pathname: string } } }) => {
   const draftId = path(router).replace("/draft/", "");
   return useComposerDraftStore.getState().getComposerDraft(draftId as never)?.activeProvider;
