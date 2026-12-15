@@ -15,10 +15,12 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { chooseAudioDestination } from "~/speech/voiceConsent";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
 import {
+  CODEX_PROVIDER,
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
@@ -84,6 +86,25 @@ function holdRpc<Input>(method: string, end: Effect.Effect<never, Error>) {
 }
 
 // The socket is the only fake layer.
+vi.mock("~/speech/appleSpeech", () => ({ useAppleSpeechLocales: () => ["en-US"] }));
+vi.mock("~/speech/browserVoiceInput", () => ({
+  createAppleSpeechVoiceInputPlatform: () => ({
+    recorder: {
+      uri: "blob:dictation",
+      prepareToRecordAsync: async () => {},
+      record() {},
+      stop: async () => {},
+    },
+    transcriber: {
+      prepare: async () => ({ locale: "en", transcribe: async () => "dictated words" }),
+    },
+    cancelRecording() {},
+    deleteRecording() {},
+  }),
+  createBrowserVoiceInputPlatform: () => {
+    throw new Error("only on-device dictation is used here");
+  },
+}));
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
   const [actual, { fakeDriver }, Layer] = await Promise.all([
     importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
@@ -882,4 +903,47 @@ it("a delegated thread names its source by the environment's current name in bot
   await expect
     .element(page.getByText(/^From /), { timeout: 5_000 })
     .toHaveTextContent("From Render scenarios");
+});
+
+it("sends dictated text to the thread it was recorded in, as that thread stands when the view moves on", async () => {
+  const first = threadWithHistory("first", 1);
+  using _environment = installFakeEnvironment([first, threadWithHistory("second", 1)], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  chooseAudioDestination({ kind: "device" });
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/first`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText("Answer 0 for first.")).toBeVisible();
+  const lastRun = first.runs[0]!;
+  await act(() =>
+    emitThreadEvent(first.id, {
+      type: "run.updated",
+      payload: { ...lastRun, status: "running", completedAt: null },
+    }),
+  );
+
+  await userEvent.click(page.getByRole("button", { name: "Start voice input" }));
+  await expect.element(page.getByRole("button", { name: "Finish voice input" })).toBeVisible();
+  await act(() => emitThreadEvent(first.id, { type: "run.updated", payload: lastRun }));
+  await router.navigate({
+    to: "/$environmentId/$threadId",
+    params: { environmentId: ENVIRONMENT_ID, threadId: "second" },
+  });
+  await userEvent.click(page.getByRole("button", { name: "Finish and send" }));
+
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({ type: "message.dispatch", threadId: "first" }),
+    ),
+  );
+  const sent = dispatchedCommands().find((command) => command.type === "message.dispatch");
+  // The run that was live when dictation started has finished by now, so this is a plain turn.
+  expect(sent).toMatchObject({ dispatchMode: { type: "start_immediately" } });
+  expect(sent).not.toHaveProperty("deliveryIntent", "steer");
 });
