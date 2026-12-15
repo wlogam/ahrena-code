@@ -481,7 +481,7 @@ function TabActionsMenu(props: {
 }
 
 /** The plus that starts a session in the open session's group, with or without a strip beside it. */
-export function NewInGroupMenu(props: {
+function NewInGroupMenu(props: {
   readonly onNew: (kind: NewSessionKind) => void;
   readonly unavailable?: NewSessionUnavailable | undefined;
 }) {
