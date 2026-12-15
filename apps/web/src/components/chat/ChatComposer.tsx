@@ -2441,85 +2441,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return hasMessageToSend;
   };
 
-  /** Captures what sending this draft after dictation needs, so it still works once the composer is gone. */
-  const captureDictationSubmission = (
-    dispatchMode?: ComposerDispatchMode,
-    submissionIntent?: ComposerSubmissionIntent,
-  ) => {
-    const queuedOwnerKey = attachmentTargetKey;
-    const capturedDraftTarget = composerDraftTarget;
-    const resolvedDispatchMode =
-      dispatchMode ??
-      resolveComposerDispatchMode({
-        running: phase === "running" || phase === "connecting",
-        alternateModifier: false,
-        activeTurnDefault: followUpBehavior,
-        canSteer,
-      });
-    const capturedDetachedSend =
-      questionAttachmentTarget === null ? (captureDetachedSend?.() ?? null) : null;
-    const capturedSendContext =
-      capturedDetachedSend !== null ? (composerRef.current?.getSendContext() ?? null) : null;
-    const capturedSubmissionTarget = submissionTarget;
-    return (transcribedText: string) => {
-      const stillLive =
-        composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey;
-      if (stillLive) {
-        submitComposerRef.current(dispatchMode, submissionIntent, { afterDictation: true });
-        return;
-      }
-      if (
-        !capturedDetachedSend ||
-        !capturedSendContext ||
-        pendingDraftWork.has(queuedOwnerKey) ||
-        countPreparingComposerImages(queuedOwnerKey) > 0
-      ) {
-        return;
-      }
-      const liveTarget = resolveLiveComposerDraftTarget(capturedDraftTarget);
-      const latestDraft =
-        liveTarget !== null ? useComposerDraftStore.getState().getComposerDraft(liveTarget) : null;
-      let sending: Promise<unknown> | undefined;
-      submitComposerDraft({
-        prompt: transcribedText,
-        submissionTarget: capturedSubmissionTarget,
-        event: undefined,
-        onSend: (sendEvent) => {
-          sending = capturedDetachedSend(
-            sendEvent,
-            resolvedDispatchMode,
-            submissionIntent,
-            undefined,
-            {
-              prompt: transcribedText,
-              sendContext: {
-                ...capturedSendContext,
-                ...(latestDraft
-                  ? {
-                      images: latestDraft.images,
-                      files: latestDraft.files,
-                      terminalContexts: latestDraft.terminalContexts,
-                      previewAnnotations: latestDraft.previewAnnotations,
-                      reviewComments: latestDraft.reviewComments,
-                      threadContexts: latestDraft.threadContexts,
-                      environmentContexts: latestDraft.environmentContexts,
-                    }
-                  : {}),
-                prompt: transcribedText,
-              },
-            },
-          );
-          return true;
-        },
-      });
-      return sending;
-    };
-  };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the send of the recording's draft reachable from the floating indicator after this composer unmounts
-  useLayoutEffect(() => {
-    dictationSendRef.current =
-      voiceInputActive && questionAttachmentTarget === null ? captureDictationSubmission() : null;
-  });
   const submitComposerRef = useRef<
     (
       dispatchMode?: ComposerDispatchMode,
@@ -2527,6 +2448,86 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       options?: { readonly afterDictation?: boolean },
     ) => void
   >(() => {});
+  /** Captures what sending this draft after dictation needs, so it still works once the composer is gone. */
+  const captureDictationSubmission = useStableCallback(
+    (dispatchMode?: ComposerDispatchMode, submissionIntent?: ComposerSubmissionIntent) => {
+      const queuedOwnerKey = attachmentTargetKey;
+      const capturedDraftTarget = composerDraftTarget;
+      const resolvedDispatchMode =
+        dispatchMode ??
+        resolveComposerDispatchMode({
+          running: phase === "running" || phase === "connecting",
+          alternateModifier: false,
+          activeTurnDefault: followUpBehavior,
+          canSteer,
+        });
+      const capturedDetachedSend =
+        questionAttachmentTarget === null ? (captureDetachedSend?.() ?? null) : null;
+      const capturedSendContext =
+        capturedDetachedSend !== null ? (composerRef.current?.getSendContext() ?? null) : null;
+      const capturedSubmissionTarget = submissionTarget;
+      return (transcribedText: string) => {
+        const stillLive =
+          composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey;
+        if (stillLive) {
+          submitComposerRef.current(dispatchMode, submissionIntent, { afterDictation: true });
+          return;
+        }
+        if (
+          !capturedDetachedSend ||
+          !capturedSendContext ||
+          pendingDraftWork.has(queuedOwnerKey) ||
+          countPreparingComposerImages(queuedOwnerKey) > 0
+        ) {
+          return;
+        }
+        const liveTarget = resolveLiveComposerDraftTarget(capturedDraftTarget);
+        const latestDraft =
+          liveTarget !== null
+            ? useComposerDraftStore.getState().getComposerDraft(liveTarget)
+            : null;
+        let sending: Promise<unknown> | undefined;
+        submitComposerDraft({
+          prompt: transcribedText,
+          submissionTarget: capturedSubmissionTarget,
+          event: undefined,
+          onSend: (sendEvent) => {
+            sending = capturedDetachedSend(
+              sendEvent,
+              resolvedDispatchMode,
+              submissionIntent,
+              undefined,
+              {
+                prompt: transcribedText,
+                sendContext: {
+                  ...capturedSendContext,
+                  ...(latestDraft
+                    ? {
+                        images: latestDraft.images,
+                        files: latestDraft.files,
+                        terminalContexts: latestDraft.terminalContexts,
+                        previewAnnotations: latestDraft.previewAnnotations,
+                        reviewComments: latestDraft.reviewComments,
+                        threadContexts: latestDraft.threadContexts,
+                        environmentContexts: latestDraft.environmentContexts,
+                      }
+                    : {}),
+                  prompt: transcribedText,
+                },
+              },
+            );
+            return true;
+          },
+        });
+        return sending;
+      };
+    },
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the send of the recording's draft reachable from the floating indicator after this composer unmounts
+  useLayoutEffect(() => {
+    dictationSendRef.current =
+      voiceInputActive && questionAttachmentTarget === null ? captureDictationSubmission() : null;
+  });
   const submitComposer = (
     event?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
