@@ -1575,8 +1575,8 @@ html[data-theme-id] [data-chat-header] {
   color: var(--contrast-toolbar-foreground);
 }
 
-html[data-theme-id] [data-chat-header] [data-slot="button"],
-html[data-theme-id] [data-chat-header] [data-slot="menu-trigger"],
+html[data-theme-id] [data-chat-header] [data-slot="button"]:not([data-group-tabs] *),
+html[data-theme-id] [data-chat-header] [data-slot="menu-trigger"]:not([data-group-tabs] *),
 html[data-theme-id] [data-chat-header] [data-toolbar-control] {
   --control-icon-color: var(--contrast-toolbar-control-foreground);
   background-color: var(--toolbar-control);
@@ -1584,11 +1584,19 @@ html[data-theme-id] [data-chat-header] [data-toolbar-control] {
   color: var(--contrast-toolbar-control-foreground);
 }
 
-/* The panel layout toggles stay ghost: they render both inside the header and
-   in the titlebar strip, so filling them would make them change appearance as
-   the panel opens. They only take the themed foreground; hover and pressed
-   keep the base ghost accent. The tooltip trigger's data-slot wins over the
-   toggle's when the trigger renders the toggle, so match both. */
+/* The panel layout toggles and the tab strip's controls stay ghost: the toggles
+   render both inside the header and in the titlebar strip, so filling them
+   would make them change appearance as the panel opens, and the strip's plus
+   and scroll controls sit beside them. They only take the themed foreground;
+   hover and pressed keep the base ghost accent. The tooltip trigger's
+   data-slot wins over the toggle's when the trigger renders the toggle, so
+   match both. */
+html[data-theme-id] [data-group-tabs] [data-slot="button"],
+html[data-theme-id] [data-group-tabs] [data-slot="menu-trigger"] {
+  --control-icon-color: var(--contrast-toolbar-foreground);
+  color: var(--contrast-toolbar-foreground);
+}
+
 html[data-theme-id] [data-panel-layout-controls] [data-slot="toggle"],
 html[data-theme-id] [data-panel-layout-controls] [data-slot="tooltip-trigger"],
 html[data-theme-id] [data-workspace-titlebar-controls] [data-slot="toggle"],
@@ -1609,10 +1617,12 @@ html[data-theme-id] [data-workspace-titlebar-controls] [data-slot="tooltip-trigg
   color: color-mix(in oklab, var(--contrast-toolbar-foreground) 55%, var(--toolbar-background));
 }
 
-html[data-theme-id] [data-chat-header] [data-slot="button"]:hover,
-html[data-theme-id] [data-chat-header] [data-slot="button"][data-pressed],
-html[data-theme-id] [data-chat-header] [data-slot="menu-trigger"]:hover,
-html[data-theme-id] [data-chat-header] [data-slot="menu-trigger"][data-pressed],
+html[data-theme-id] [data-chat-header] [data-slot="button"]:not([data-group-tabs] *):hover,
+html[data-theme-id] [data-chat-header] [data-slot="button"]:not([data-group-tabs] *)[data-pressed],
+html[data-theme-id] [data-chat-header] [data-slot="menu-trigger"]:not([data-group-tabs] *):hover,
+html[data-theme-id]
+  [data-chat-header]
+  [data-slot="menu-trigger"]:not([data-group-tabs] *)[data-pressed],
 html[data-theme-id] [data-chat-header] [data-toolbar-control]:hover,
 html[data-theme-id] [data-chat-header] [data-toolbar-control][data-pressed] {
   background-color: var(--toolbar-control-hover);

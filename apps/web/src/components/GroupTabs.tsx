@@ -551,7 +551,7 @@ function GroupTabStrip(props: GroupTabsProps) {
         <MenuTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label={gt`New chat in group`} />}
         >
-          <PlusIcon className="size-4 text-foreground opacity-80" />
+          <PlusIcon className="size-4 text-current opacity-80" />
         </MenuTrigger>
         <MenuPopup align="end" finalFocus={(closeType) => closeType === "keyboard"}>
           <NewSessionMenuItems onSelect={props.onNew} unavailable={props.unavailable} />
