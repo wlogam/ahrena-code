@@ -9,6 +9,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
   AuthOrchestrationOperateScope,
@@ -47,6 +48,8 @@ import {
 } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import {
   deriveLogicalProjectKeyFromSettings,
@@ -56,9 +59,26 @@ import {
 import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { useCopyToClipboard } from "./useCopyToClipboard";
+import { useWorkspaceTabsStore, workspaceTabId } from "../workspaceTabsStore";
 import { useNewThreadHandler } from "./useHandleNewThread";
-import { useClientSettings } from "./useSettings";
+import { moveChatsToGroup } from "../sidebarChatGroups";
+import { getClientSettings, persistClientSettingsUpdate, useClientSettings } from "./useSettings";
 import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
+
+/** Runs a `chat-group:<id>` menu choice; false when `action` is not one. Shared with the sidebar. */
+export function runChatGroupAction(action: string, threadRef: ScopedThreadRef): boolean {
+  if (!action.startsWith("chat-group:")) return false;
+  const targetGroupId = action.slice("chat-group:".length) || null;
+  void persistClientSettingsUpdate((current) => ({
+    ...current,
+    sidebarChatGroups: moveChatsToGroup(
+      current.sidebarChatGroups,
+      [scopedThreadKey(threadRef)],
+      targetGroupId,
+    ),
+  }));
+  return true;
+}
 
 function failureToast(title: string, error: unknown) {
   toastManager.add(
@@ -70,6 +90,17 @@ function failureToast(title: string, error: unknown) {
   );
 }
 
+const openThreadTabId = (threadRef: ScopedThreadRef) =>
+  workspaceTabId({ kind: "server", threadRef });
+
+/** Pinned chats already have a strip tab, and an open or stored chat is focused rather than duplicated. */
+export function canOpenThreadInNewTab(threadRef: ScopedThreadRef, pinned: boolean): boolean {
+  if (!getClientSettings().centralWorkspaceTabsEnabled || pinned) return false;
+  const { tabs, activeId } = useWorkspaceTabsStore.getState();
+  const id = openThreadTabId(threadRef);
+  return activeId !== id && !tabs.some((tab) => tab.id === id);
+}
+
 export function useThreadActionMenu(input: {
   readonly threadRef: ScopedThreadRef | null;
   readonly projectCwd: string | null;
@@ -78,7 +109,13 @@ export function useThreadActionMenu(input: {
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
   readonly canShareWithGuest: boolean;
 }) {
-  const { threadRef, projectCwd, onStartRename, onFind, canShareWithGuest } = input;
+  const {
+    threadRef: defaultThreadRef,
+    projectCwd,
+    onStartRename,
+    onFind,
+    canShareWithGuest,
+  } = input;
   const router = useRouter();
   const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -108,6 +145,8 @@ export function useThreadActionMenu(input: {
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
+  const chatGroupsEnabled = useClientSettings((s) => s.sidebarChatGroupsEnabled);
+  const chatGroups = useClientSettings((s) => s.sidebarChatGroups);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: (error) => failureToast(m(msg("Failed to copy path")), error),
   });
@@ -123,11 +162,25 @@ export function useThreadActionMenu(input: {
     onError: (error) => failureToast(m(msg("Failed to copy thread ID")), error),
   });
 
-  /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
-  const readMenu = () => {
+  /**
+   * The thread's menu as of now, and a runner for its actions. Null until the thread loads.
+   * A `threadOverride` opens the menu for another thread than the hook's own, such as a workspace
+   * tab's; the share and path inputs then come from that thread instead of from `input`.
+   */
+  const readMenu = (threadOverride?: ScopedThreadRef) => {
+    const threadRef = threadOverride ?? defaultThreadRef;
     if (threadRef === null) return null;
     const thread = readThreadShell(threadRef);
     if (!thread) return null;
+    const canShare = threadOverride
+      ? appAtomRegistry.get(canShareWithGuestAtom(threadRef.environmentId))
+      : canShareWithGuest;
+    const workspaceRoot = threadOverride
+      ? (projects.find(
+          (candidate) =>
+            candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
+        )?.workspaceRoot ?? null)
+      : projectCwd;
     const now = new Date();
     const configLoaded = readEnvironmentServerConfigLoaded(threadRef.environmentId);
     const supports = {
@@ -156,7 +209,7 @@ export function useThreadActionMenu(input: {
       hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
       supports,
       snoozePresets,
-      canShareWithGuest,
+      canShareWithGuest: canShare,
       canMoveWorkspace:
         thread.lineage.relationshipToParent !== "subagent" &&
         threadCanStartHandoff(thread.handoff) &&
@@ -169,8 +222,11 @@ export function useThreadActionMenu(input: {
       canContinueElsewhere:
         threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
       canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+      canOpenInNewTab: canOpenThreadInNewTab(threadRef, thread.pinnedAt != null),
+      chatGroups: chatGroupsEnabled ? chatGroups : null,
     });
     const run = async (action: ThreadActionMenuId) => {
+      if (runChatGroupAction(action, threadRef)) return;
       const api = readLocalApi();
       if (!api) return;
       if (
@@ -244,6 +300,13 @@ export function useThreadActionMenu(input: {
           }
           return;
         }
+        case "open-in-new-tab":
+          useWorkspaceTabsStore.getState().requestNewTab(openThreadTabId(threadRef));
+          await router.navigate({
+            to: "/$environmentId/$threadId",
+            params: { environmentId: threadRef.environmentId, threadId: threadRef.threadId },
+          });
+          return;
         case "settle":
           await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef));
           return;
@@ -316,7 +379,7 @@ export function useThreadActionMenu(input: {
           return;
         }
         case "copy-path": {
-          const workspacePath = thread.worktreePath ?? projectCwd;
+          const workspacePath = thread.worktreePath ?? workspaceRoot;
           if (!workspacePath) {
             toastManager.add(
               stackedThreadToast({
@@ -397,11 +460,15 @@ export function useThreadActionMenu(input: {
     return { items, run };
   };
 
-  const openMenu = (position: { x: number; y: number }, source?: ContextMenuSource) => {
+  const openMenu = (
+    position: { x: number; y: number },
+    source?: ContextMenuSource,
+    threadOverride?: ScopedThreadRef,
+  ) => {
     void (async () => {
       const api = readLocalApi();
-      if (!api || threadRef === null) return;
-      const menu = readMenu();
+      if (!api || (threadOverride ?? defaultThreadRef) === null) return;
+      const menu = readMenu(threadOverride);
       if (!menu) {
         failureToast(
           m(msg("Thread actions unavailable")),

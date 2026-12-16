@@ -22,6 +22,7 @@ import {
   moveChatsToGroup,
   PINNED_CHAT_GROUP_ID,
   RECENT_CHAT_GROUP_ID,
+  selectStatusTabThreads,
   type ChatListSort,
   type ChatStatusFilter,
 } from "../sidebarChatGroups";
@@ -170,6 +171,7 @@ import {
   useAcknowledgeThreadWoke,
   useThreadActions,
 } from "../hooks/useThreadActions";
+import { canOpenThreadInNewTab, runChatGroupAction } from "../hooks/useThreadActionMenu";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { resolveNewSessionModelSelection } from "../hooks/useNewSession";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
@@ -179,7 +181,12 @@ import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
-import { useClientSettings, persistClientSettingsUpdate } from "../hooks/useSettings";
+import {
+  getClientSettings,
+  useClientSettings,
+  persistClientSettingsUpdate,
+} from "../hooks/useSettings";
+import { useWorkspaceTabsStore, workspaceTabId } from "../workspaceTabsStore";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -305,6 +312,9 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import { SidebarModeSwitch } from "./sidebar/SidebarModeSwitch";
+import { useSidebarMode } from "./sidebar/useSidebarMode";
+import { PlannerSectionList } from "./planner/PlannerSectionList";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -1016,8 +1026,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
+  const { mode: sidebarMode, selectMode: selectSidebarMode, activeSection } = useSidebarMode();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  // Pinned chats live in the workspace strip while it is on; the lists below still hold them for navigation.
+  const hidePinnedSection = useClientSettings((s) => s.centralWorkspaceTabsEnabled);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
@@ -1503,6 +1516,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
+  const statusTabs = selectStatusTabThreads(organizationThreads, settledCount, {
+    hidePinned: hidePinnedSection,
+    matchesAgent: hasAgentFilters(effectiveAgentFilters) ? matchesThreadAgent : null,
+  });
 
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
@@ -1832,6 +1849,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (event.shiftKey) {
       event.preventDefault();
       rangeSelectTo(threadKey, orderedThreadKeysRef.current, openThreadKey);
+      return;
+    }
+    if (event.button === 1) {
+      if (!getClientSettings().centralWorkspaceTabsEnabled) return;
+      useWorkspaceTabsStore.getState().requestNewTab(workspaceTabId({ kind: "server", threadRef }));
+      void navigateToThread(threadRef);
       return;
     }
     // macOS keeps counting quick clicks across rows, so only the open row's trailing click is a double-click.
@@ -2285,7 +2308,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       });
     if (chatOrganization)
       return chatOrganization.flatMap((entry) =>
-        !entry.group.collapsed
+        !entry.group.collapsed && !(hidePinnedSection && entry.group.id === PINNED_CHAT_GROUP_ID)
           ? entry.threads.map((thread) => ({
               kind: "thread" as const,
               key: threadShellKey(thread),
@@ -2305,7 +2328,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
-    const pinnedRows = rowsOf(pinnedThreads, "pinned");
+    const pinnedRows = hidePinnedSection ? [] : rowsOf(pinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
     const activeRows = rowsOf(activeThreads, "active");
@@ -3081,40 +3104,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   titleRegeneration: configLoaded,
                 },
                 snoozePresets,
+                chatGroups: chatGroupsEnabled ? chatGroups : null,
+                canOpenInNewTab: canOpenThreadInNewTab(threadRef, isPinned),
               }),
-              ...(chatGroupsEnabled
-                ? [
-                    {
-                      id: "move-chat-group",
-                      label: gt`Move to group`,
-                      children: [
-                        ...chatGroups.map((group) => ({
-                          id: `chat-group:${group.id}`,
-                          label: group.name,
-                        })),
-                        { id: "chat-group:", label: gt`Ungrouped` },
-                      ],
-                    },
-                  ]
-                : []),
             ],
             position,
             source,
           ),
         );
         if (clicked._tag === "Failure" || clicked.value === null) return;
-        if (clicked.value.startsWith("chat-group:")) {
-          const targetGroupId = clicked.value.slice("chat-group:".length) || null;
-          void persistClientSettingsUpdate((current) => ({
-            ...current,
-            sidebarChatGroups: moveChatsToGroup(
-              current.sidebarChatGroups,
-              [scopedThreadKey(threadRef)],
-              targetGroupId,
-            ),
-          }));
-          return;
-        }
+        if (runChatGroupAction(clicked.value, threadRef)) return;
         if (
           threadActionRequiresOperate(clicked.value) &&
           !checkThreadOperations([thread], isThreadTriageAction(clicked.value))
@@ -3134,6 +3133,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "open-in-new-tab":
+            useWorkspaceTabsStore
+              .getState()
+              .requestNewTab(workspaceTabId({ kind: "server", threadRef }));
+            void navigateToThread(threadRef);
+            return;
           case "filter-by-project":
             if (threadProjectGroup) {
               setProjectScopeKeys(
@@ -3459,9 +3464,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? shortcutLabelForCommand(keybindings, "chat.newLocal")
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
+  const modeSwitch = (
+    <SidebarGroup className="shrink-0">
+      <SidebarModeSwitch mode={sidebarMode} onModeChange={selectSidebarMode} />
+    </SidebarGroup>
+  );
+  if (sidebarMode === "planner") {
+    return (
+      <SidebarFolderDrop>
+        <SidebarChromeHeader isElectron={isElectron} />
+        {modeSwitch}
+        <SidebarContent>
+          <SidebarGroup>
+            <PlannerSectionList activeSection={activeSection} />
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarChromeFooter />
+      </SidebarFolderDrop>
+    );
+  }
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
+      {modeSwitch}
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"
@@ -3719,6 +3744,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   projectGroups.length,
                 )
               }
+              agentFilters={
+                agentFiltersEnabled ? (
+                  <AgentFilters sidebar value={agentFilters} onChange={setAgentFilters} />
+                ) : null
+              }
               searchInputRef={threadSearchInputRef}
               searchQuery={threadSearchQuery}
               onSearchQueryChange={(value) => {
@@ -3732,16 +3762,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            {agentFiltersEnabled ? (
-              <AgentFilters value={agentFilters} onChange={setAgentFilters} />
-            ) : null}
             {chatGroupsEnabled ? (
               <>
                 <ChatStatusTabs
                   value={chatStatusFilter}
                   onChange={setChatStatusFilter}
-                  threads={organizationThreads}
-                  settledCount={settledCount}
+                  threads={statusTabs.threads}
+                  settledCount={statusTabs.settledCount}
                   now={chatGroupsNow}
                   sort={chatSort}
                   onSortChange={setChatSort}
@@ -4093,6 +4120,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     if (visibleChatOrganization) {
                       if (isSearchingThreads) items.length = 0;
                       for (const entry of visibleChatOrganization) {
+                        if (
+                          hidePinnedSection &&
+                          !isSearchingThreads &&
+                          entry.group.id === PINNED_CHAT_GROUP_ID
+                        )
+                          continue;
                         const expanded = !entry.group.collapsed || peekGroupId === entry.group.id;
                         const sortedAsOneList = entry.group.id === RECENT_CHAT_GROUP_ID;
                         const settledFolder = entry.group.id.startsWith(

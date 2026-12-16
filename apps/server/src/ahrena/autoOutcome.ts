@@ -1,9 +1,5 @@
-import { derive } from "@t3tools/provider-core/server/IdAllocator";
-import type {
-  OrchestrationV2Run,
-  OrchestrationV2TurnItem,
-  ProviderDriverKind,
-} from "@t3tools/contracts";
+import type { OrchestrationV2Run, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { resolveAhrenaMcpToolName } from "@t3tools/shared/t3McpToolPresentation";
 
 export function autoInteractionAllowsCompletion(
   interaction: OrchestrationV2Run["autoSpecialistInteraction"],
@@ -12,15 +8,29 @@ export function autoInteractionAllowsCompletion(
   if (interaction === undefined) return false;
   if (interaction.workPending === true)
     return allowCoordination && interaction.resolution === "blocked";
-  if (interaction.runtimeDecision !== undefined) {
-    const action = interaction.runtimeDecision.action;
-    return action === "consult" || action === "blocked" ? allowCoordination : true;
-  }
-  return (
+  if (
     interaction.kind === "handoff" ||
     interaction.kind === "followup" ||
-    interaction.kind === "result" ||
-    (allowCoordination && interaction.resolution === "coordination")
+    interaction.kind === "result"
+  )
+    return true;
+  if (interaction.runtimeDecision !== undefined) {
+    const action = interaction.runtimeDecision.action;
+    return action === "answer" || action === "consult" || action === "blocked"
+      ? allowCoordination
+      : true;
+  }
+  return allowCoordination && interaction.resolution === "coordination";
+}
+
+export function autoInteractionPermitsCoordinatorWork(
+  interaction: OrchestrationV2Run["autoSpecialistInteraction"],
+  requestId: string,
+): boolean {
+  const decision = interaction?.runtimeDecision;
+  if (decision === undefined || decision.requestId !== requestId) return false;
+  return (
+    decision.action === "answer" || decision.action === "delegate" || decision.action === "continue"
   );
 }
 
@@ -32,22 +42,24 @@ export const AUTO_COORDINATION_ACTION_TYPES = [
   "dynamic_tool",
 ] as const;
 
-const coordinationTools = new Set([
-  "orchestrator_capabilities",
-  "task_status",
-  "delegate_task",
-  "task_cancel",
-  "ahrena_thread_read",
-  "ahrena_thread_list",
-  "ahrena_thread_send",
-  "t3_thread_read",
-  "t3_thread_list",
-  "t3_thread_send",
-  "tool_search",
-  "toolsearch",
-]);
+// Provider-native tool discovery, the one coordination tool the app's own server does not serve.
+const NATIVE_TOOL_SEARCH = new Set(["toolsearch", "tool_search"]);
 
+const isCoordinationTool = (name: string): boolean =>
+  NATIVE_TOOL_SEARCH.has(name.toLowerCase()) || resolveAhrenaMcpToolName(name) !== null;
+
+// `tool_call` relays one of the app's tools by name, so the target decides.
+function isProxiedCoordinationTool(input: unknown): boolean {
+  if (typeof input !== "object" || input === null) return false;
+  const fields = input as Record<string, unknown>;
+  const target = fields.name ?? fields.toolName ?? fields.tool_name ?? fields.tool;
+  return typeof target === "string" && isCoordinationTool(target);
+}
+
+// Server-owned items (workspace preparation, notices) carry no native ref; only the
+// coordinator's provider stamps one, so only its items can be work it did itself.
 export function isAutoSpecialistAction(item: OrchestrationV2TurnItem): boolean {
+  if (item.nativeItemRef === null) return false;
   if (item.type !== "dynamic_tool")
     return (
       item.type === "command_execution" ||
@@ -55,46 +67,14 @@ export function isAutoSpecialistAction(item: OrchestrationV2TurnItem): boolean {
       item.type === "file_search" ||
       item.type === "web_search"
     );
-  const tool = item.toolName?.split(/[./]/).at(-1)?.split("__").at(-1)?.toLowerCase();
-  if (tool === "tool_call" && typeof item.input === "object" && item.input !== null) {
-    const input = item.input as Record<string, unknown>;
-    const target = input.name ?? input.toolName ?? input.tool_name ?? input.tool;
-    return (
-      typeof target !== "string" ||
-      !coordinationTools.has(
-        target.split(/[./]/).at(-1)?.split("__").at(-1)?.toLowerCase() ?? target,
-      )
-    );
-  }
-  return tool === undefined || !coordinationTools.has(tool);
+  if (item.toolName == null) return true;
+  if (resolveAhrenaMcpToolName(item.toolName) === "tool_call")
+    return !isProxiedCoordinationTool(item.input);
+  return !isCoordinationTool(item.toolName);
 }
 
-// Only the server-owned, effect-free preparation is coordination; titles are not evidence.
-export function isAutoLocalWorkspacePreparation(
-  item: OrchestrationV2TurnItem,
-  run: Pick<OrchestrationV2Run, "id" | "threadId" | "rootNodeId" | "providerThreadId"> | undefined,
-  driver: ProviderDriverKind | undefined,
-): boolean {
-  return (
-    run !== undefined &&
-    driver !== undefined &&
-    run.rootNodeId !== null &&
-    run.providerThreadId !== null &&
-    item.id ===
-      derive.turnItemFromProviderItem({
-        driver,
-        nativeItemId: `workspace-preparation:${run.id}`,
-      }) &&
-    item.type === "command_execution" &&
-    item.workspacePreparation === "local_ready" &&
-    item.threadId === run.threadId &&
-    item.runId === run.id &&
-    item.nodeId === run.rootNodeId &&
-    item.providerThreadId === run.providerThreadId &&
-    item.providerTurnId === null &&
-    item.nativeItemRef === null &&
-    item.status === "completed" &&
-    item.completedAt !== null &&
-    item.exitCode === 0
-  );
-}
+export const AUTO_SPECIALIST_WORK_FAILURE_MESSAGE =
+  "Auto ran commands, file changes or other tools itself instead of handing the work to a specialist. Their effects, for example a message or comment already sent, may already exist. Check them before the request is repeated.";
+
+export const AUTO_COORDINATION_NO_ACTION_INSTRUCTION =
+  "You may only report this task's status from what you already have. You must not run commands, change files, or send messages or comments yourself. If the request asks for any action, send it to this task's specialist with ahrena_thread_send; use delegate_task only for new work that no existing specialist task covers.";

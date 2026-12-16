@@ -3,6 +3,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { AUTO_SPECIALIST_WORK_FAILURE_MESSAGE } from "../ahrena/autoOutcome.ts";
 import {
   EnvironmentId,
   DEFAULT_FRAMEWORK_AGENT,
@@ -5565,20 +5566,21 @@ it.effect.each([
     preparation: "local_ready",
   },
   {
-    name: "runtime receipt with effectful setup",
-    accepted: false,
+    name: "runtime receipt with effectful setup of a scratch workspace",
+    accepted: true,
     interaction: "status",
     preparation: "effects_possible",
   },
   {
     name: "runtime receipt with unverified preparation",
-    accepted: false,
+    accepted: true,
     interaction: "status",
     preparation: "local_pending",
   },
   {
-    name: "runtime receipt with forged local marker",
+    name: "runtime receipt with a provider command carrying the preparation marker",
     accepted: false,
+    workMessage: true,
     interaction: "status",
     preparation: "local_ready",
     forged: true,
@@ -5639,9 +5641,57 @@ it.effect.each([
   {
     name: "specialist action after coordination",
     accepted: false,
+    workMessage: true,
     interaction: "status",
     resolution: "coordination",
     activity: true,
+  },
+  {
+    name: "coordinator file change under an accepted delegate decision",
+    accepted: true,
+    interaction: "status",
+    decision: "delegate",
+    activity: true,
+  },
+  {
+    name: "coordinator file change under an accepted continue decision",
+    accepted: true,
+    interaction: "status",
+    decision: "continue",
+    activity: true,
+  },
+  {
+    name: "coordinator file change under a consult decision",
+    accepted: false,
+    workMessage: true,
+    interaction: "status",
+    decision: "consult",
+    activity: true,
+  },
+  {
+    name: "coordinator shell command after coordination",
+    accepted: false,
+    workMessage: true,
+    interaction: "status",
+    resolution: "coordination",
+    activity: true,
+    command: true,
+  },
+  {
+    name: "coordination allows waiting on a thread",
+    accepted: true,
+    interaction: "status",
+    resolution: "coordination",
+    activity: true,
+    toolName: "mcp__ahrena-code__ahrena_thread_wait",
+  },
+  {
+    name: "coordination allows messaging the user",
+    accepted: true,
+    interaction: "status",
+    resolution: "coordination",
+    activity: true,
+    toolName: "mcp__ahrena-code__send_to_user",
   },
   {
     name: "coordination allows task control",
@@ -5654,6 +5704,7 @@ it.effect.each([
   {
     name: "coordination rejects domain tools",
     accepted: false,
+    workMessage: true,
     interaction: "status",
     resolution: "coordination",
     activity: true,
@@ -5759,11 +5810,12 @@ it.effect.each([
                     autoSpecialistInteraction: {
                       taskId: NodeId.make("accepted-task"),
                       kind: interaction,
-                      ...("preparation" in scenario
+                      ...("preparation" in scenario || "decision" in scenario
                         ? {
                             runtimeDecision: {
                               requestId: messageId,
-                              action: "consult" as const,
+                              action:
+                                "decision" in scenario ? scenario.decision : ("consult" as const),
                               context: "Runtime consulted the task state.",
                             },
                           }
@@ -5827,7 +5879,15 @@ it.effect.each([
                 nodeId: "preparation" in scenario ? NodeId.make("preparation-root") : null,
                 providerThreadId: providerThread.id,
                 providerTurnId: null,
-                nativeItemRef: null,
+                // The coordinator's provider stamps a native reference; the server's own items have none.
+                nativeItemRef:
+                  "activity" in scenario || "forged" in scenario
+                    ? {
+                        driver: CODEX_DRIVER,
+                        nativeId: "native-action",
+                        strength: "strong" as const,
+                      }
+                    : null,
                 parentItemId: null,
                 ordinal: 1,
                 status: "completed",
@@ -5845,7 +5905,9 @@ it.effect.each([
                     }
                   : "toolName" in scenario
                     ? { type: "dynamic_tool" as const, toolName: scenario.toolName, input: {} }
-                    : { type: "file_change" as const, fileName: "billing.ts" }),
+                    : "command" in scenario
+                      ? { type: "command_execution" as const, input: "pnpm test", exitCode: 0 }
+                      : { type: "file_change" as const, fileName: "billing.ts" }),
               },
             },
           ],
@@ -5916,13 +5978,23 @@ it.effect.each([
       assert.isTrue(Option.isSome(result));
       if (Option.isSome(result)) {
         assert.equal(result.value.status, accepted ? "completed" : "failed");
-        if (result.value.status === "failed")
+        if (result.value.status === "failed") {
           assert.equal(
             result.value.failure.code,
             "readFailure" in scenario
               ? "ahrena_coordination_unavailable"
               : "ahrena_specialist_required",
           );
+          assert.equal(
+            result.value.failure.message === AUTO_SPECIALIST_WORK_FAILURE_MESSAGE,
+            "workMessage" in scenario,
+          );
+          if ("workMessage" in scenario) {
+            assert.notInclude(result.value.failure.message, "remains unresolved");
+            assert.include(result.value.failure.message, "already exist");
+            assert.include(result.value.failure.message, "before the request is repeated");
+          }
+        }
       }
     }).pipe(Effect.provide(layerTest({ state, autoEvidenceReadFailure })));
   }),

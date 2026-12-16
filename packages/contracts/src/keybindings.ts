@@ -77,6 +77,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "workspace.focusPrevious",
   ...GROUP_TAB_JUMP_KEYBINDING_COMMANDS,
   "sidebar.toggle",
+  "sidebarMode.toggle",
   "navigation.back",
   "navigation.forward",
   "terminal.toggle",

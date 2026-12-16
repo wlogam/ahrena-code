@@ -12,6 +12,7 @@ import {
   commandLabel,
   buildWhenVariableOptions,
   filterKeybindingRows,
+  groupKeybindingRows,
   keybindingConflictLabels,
   keybindingFromKeyboardEvent,
   parseWhenExpressionDraft,
@@ -21,6 +22,17 @@ import {
 } from "./KeybindingsSettings.logic";
 
 describe("KeybindingsSettings.logic", () => {
+  it("#103/AC-8: lists the mode toggle as Toggle Builder/Planner in the Navigation group", () => {
+    expect(commandLabel("sidebarMode.toggle")).toBe("Toggle Builder/Planner");
+    const rows = buildKeybindingRows(
+      compileResolvedKeybindingsConfig([{ command: "sidebarMode.toggle", key: "mod+alt+m" }]),
+      "Linux x86_64",
+    );
+    expect(groupKeybindingRows(rows).map((group) => [group.id, group.rows.length])).toEqual([
+      ["navigation", 1],
+    ]);
+  });
+
   it("finds a shortcut by the label its row shows", () => {
     const rows = buildKeybindingRows(
       compileResolvedKeybindingsConfig([

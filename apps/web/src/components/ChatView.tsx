@@ -394,6 +394,7 @@ import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
 import { hasAvailableCompactionProvider } from "./chat/compaction.logic";
+import { completedRunCount, resolveContextActivity } from "./chat/ThreadDetailsContext.logic";
 import {
   deriveLatestContextWindowSnapshot,
   hasDismissedResumeCompaction,
@@ -4525,6 +4526,21 @@ export default function ChatView(props: ChatViewProps) {
                     providers: providerStatuses,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,
+                  }}
+                  contextControls={{
+                    supportsCompaction: manualCompactionProviderAvailable,
+                    activity: resolveContextActivity({
+                      working: isWorking,
+                      approvalPending: pendingApprovals.length > 0,
+                      inputPending: pendingUserInputs.length > 0,
+                      unavailable: compactDisabled,
+                    }),
+                    compacting: isCompacting,
+                    onCompact: onComposerCompactContextStable,
+                    turnsCompleted: completedRunCount(
+                      serverVisibleTurnItems,
+                      activeRuntime?.activeRunId,
+                    ),
                   }}
                   taskList={detailsTaskList}
                 />

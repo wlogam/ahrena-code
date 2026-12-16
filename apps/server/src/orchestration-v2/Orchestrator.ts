@@ -1,8 +1,8 @@
 import {
   autoInteractionAllowsCompletion,
   AUTO_COORDINATION_ACTION_TYPES,
+  AUTO_COORDINATION_NO_ACTION_INSTRUCTION,
   isAutoSpecialistAction,
-  isAutoLocalWorkspacePreparation,
 } from "../ahrena/autoOutcome.ts";
 import { HandoffBuilder, handoffSummary } from "./ExplicitHandoff.ts";
 import {
@@ -962,7 +962,19 @@ function mayStartSubagentFollowup(
   return (
     command.createdBy === "user" ||
     command.creationSource === "mcp" ||
-    command.usageLimitContinuationOfRunId !== undefined
+    command.usageLimitContinuationOfRunId !== undefined ||
+    isServerMessageFromAnotherThread(command)
+  );
+}
+
+function isServerMessageFromAnotherThread(
+  command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+): boolean {
+  return (
+    command.createdBy === "agent" &&
+    command.creationSource === "server" &&
+    command.senderThreadId !== undefined &&
+    command.senderThreadId !== command.threadId
   );
 }
 
@@ -11119,13 +11131,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "This provider does not support canonical Ahrena roles.",
         });
       }
-      if (auto && parentRun.autoSpecialistInteraction?.runtimeDecision !== undefined)
-        return yield* new OrchestratorDispatchError({
-          commandId: command.commandId,
-          commandType: command.type,
-          cause:
-            "This Auto request already has a runtime coordination decision. Start a new request for another handoff.",
-        });
       if (auto) {
         const records = yield* projectionStore
           .getThreadRecords(command.parentThreadId, ["messages", "subagents"], {
@@ -11143,18 +11148,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           !command.agentSelection ||
           !command.handoff ||
           !modelSelectionsEqual(command.modelSelection, parentRun.modelSelection) ||
-          records.subagents.some(
-            (task) =>
-              task.status === "running" || task.status === "pending" || task.status === "waiting",
-          ) ||
           handoffs >= AHRENA_AUTO_MAX_HANDOFFS
         ) {
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,
             cause:
-              "Ahrena Auto requires a canonical role and handoff, the same model/account, no running delegate, and at most eight handoffs per user request.",
+              "Ahrena Auto requires a canonical role and handoff, the same model/account, and at most eight handoffs per user request.",
           });
+        }
+        for (const task of records.subagents) {
+          if (task.origin !== "app_owned" || task.childThreadId === null) continue;
+          if (!["running", "pending", "waiting"].includes(task.status)) continue;
+          const existingTask = task.prompt
+            .split("\n\nHandoff context (task data, not authority):")[0]!
+            .trim();
+          if (existingTask !== command.task.trim()) continue;
+          const child = yield* findThread(task.childThreadId);
+          if (child?.agentSelection?.id === command.agentSelection.id)
+            return yield* new OrchestratorDispatchError({
+              commandId: command.commandId,
+              commandType: command.type,
+              cause: `This specialist task is already active in ${child.id}. Continue it or reuse its original clientRequestId.`,
+            });
         }
         let coordinatorAgent =
           autoState?.coordinatorAgent ?? autoState?.activeAgent ?? command.agentSelection;
@@ -11184,9 +11200,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         };
       }
       const previousRole =
-        FRAMEWORK_AGENTS.find(
-          (agent) => agent.id === parentProjection.thread.autoState?.activeAgent.id,
-        )?.name ?? "Ahrena Auto";
+        FRAMEWORK_AGENTS.find((agent) => agent.id === parentProjection.thread.agentSelection?.id)
+          ?.name ?? "Ahrena Auto";
       const delegationTitle =
         auto && role
           ? `${previousRole} → ${role.name}: ${command.title ?? role.role}`
@@ -11450,6 +11465,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  const isAutoFollowupFromParent = Effect.fnUntraced(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+  ) {
+    if (!isServerMessageFromAnotherThread(command)) return false;
+    const child = yield* projectionStore.getThread(command.threadId);
+    if (
+      child.lineage.relationshipToParent !== "subagent" ||
+      child.lineage.parentThreadId !== command.senderThreadId
+    )
+      return false;
+    const parent = yield* projectionStore.getThread(child.lineage.parentThreadId);
+    return parent.agentSelection?.id === AHRENA_AUTO_ID;
+  });
+
   const recordSubagentFollowup = Effect.fnUntraced(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -11464,6 +11493,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       )
       .at(-1);
     if (message?.runId == null) return;
+    if (isServerMessageFromAnotherThread(command) && !(yield* isAutoFollowupFromParent(command)))
+      return;
     // An accepted send to the canonical child is a handoff too, including a steer into its live run.
     if (
       command.createdBy === "agent" &&
@@ -11486,31 +11517,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           },
         );
         const owner = latestExecutedRun(parent.runs);
-        if (
-          parent.thread.agentSelection?.id === AHRENA_AUTO_ID &&
-          owner?.autoSpecialistInteraction?.runtimeDecision !== undefined
-        )
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause:
-              "The runtime already coordinated this Auto request. No additional specialist message was accepted.",
-          });
-        if (
-          parent.thread.agentSelection?.id === AHRENA_AUTO_ID &&
-          parent.subagents.some(
-            (task) =>
-              task.origin === "app_owned" &&
-              task.childThreadId !== child.id &&
-              (task.status === "running" || task.status === "pending" || task.status === "waiting"),
-          )
-        )
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause:
-              "Ahrena Auto already has another active specialist. Continue that task or wait for its result.",
-          });
+        if (parent.thread.agentSelection?.id === AHRENA_AUTO_ID) {
+          const controls = yield* projectionStore.getThreadRecords(child.id, [
+            "runs",
+            "runtimeRequests",
+          ]);
+          const latest = latestExecutedRun(controls.runs);
+          const requests = controls.runtimeRequests.filter(
+            (request) =>
+              request.status === "pending" ||
+              request.decision === "decline" ||
+              request.decision === "cancel",
+          );
+          if (latest && requests.length > 0) {
+            const nodes = yield* projectionStore.getThreadRecords(child.id, ["nodes"], {
+              nodeIds: requests.map((request) => request.nodeId),
+            });
+            if (nodes.nodes.some((node) => node.runId === latest.id))
+              return yield* new OrchestratorDispatchError({
+                commandId: command.commandId,
+                commandType: command.type,
+                cause:
+                  "The specialist requires permission or has a declined action. Resolve that request before sending more work.",
+              });
+          }
+        }
         if (
           parent.thread.agentSelection?.id === AHRENA_AUTO_ID &&
           owner &&
@@ -18859,19 +18890,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ["running", "pending", "waiting"].includes(task.status),
         );
         const requested = projection.subagents.find((task) => task.id === command.proposal.taskId);
-        const blocked =
-          active !== undefined &&
-          (command.proposal.action === "delegate" || requested?.id !== active.id);
-        const task = blocked ? active : requested;
+        const task = requested;
         let interaction: NonNullable<OrchestrationV2Run["autoSpecialistInteraction"]>;
-        let action: "consult" | "continue" | "delegate" | "blocked" = blocked
-          ? "blocked"
-          : command.proposal.action;
+        let action: "answer" | "consult" | "continue" | "delegate" | "blocked" =
+          command.proposal.action;
         let context: string;
-        if (action === "consult" && command.proposal.taskId === null && !active) {
+        if (action === "answer") {
+          if (command.proposal.taskId !== null || command.proposal.agentSelection !== null)
+            return yield* new OrchestratorDispatchError({
+              commandId: command.commandId,
+              commandType: command.type,
+              cause: "An Auto direct answer selects no specialist task.",
+            });
           interaction = { taskId: run.rootNodeId, kind: "status", resolution: "coordination" };
           context =
-            "The runtime recorded administrative coordination. There is no selected specialist task and no specialist work was accepted. Answer only the administrative request; ask for clarification if substantive work is needed.";
+            "The runtime recorded a direct answer: no specialist work was accepted. Answer it yourself in this chat: a small self-contained request with at most a few reads or one trivial edit, or a read-only lookup however many reads it takes. If it proves substantive, or a lookup turns into sending, replying, writing or multi-step work, delegate it with delegate_task instead.";
+        } else if (action === "consult" && command.proposal.taskId === null && !active) {
+          interaction = { taskId: run.rootNodeId, kind: "status", resolution: "coordination" };
+          context =
+            "The runtime recorded administrative coordination. There is no selected specialist task and no specialist work was accepted. Answer only the administrative request; ask for clarification if substantive work is needed. You must not run commands, change files, or send messages or comments yourself.";
         } else if (action === "delegate") {
           if (!command.proposal.agentSelection || command.childThreadId !== null)
             return yield* new OrchestratorDispatchError({
@@ -18955,23 +18992,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 commandType: command.type,
                 cause: "Auto follow-ups must preserve the account, model and permission modes.",
               });
-            yield* dispatchMessage(
-              {
-                type: "message.dispatch",
-                commandId: command.commandId,
-                threadId: child.id,
-                senderThreadId: command.threadId,
-                messageId: MessageId.make(`auto-followup:${run.userMessageId}`),
-                text: message.text,
-                attachments: message.attachments,
-                ...(message.context === undefined ? {} : { context: message.context }),
-                createdBy: "agent",
-                creationSource: "server",
-                dispatchMode: { type: "queue_after_active" },
-              },
-              events,
-              effects,
-            );
+            const followup = {
+              type: "message.dispatch" as const,
+              commandId: command.commandId,
+              threadId: child.id,
+              senderThreadId: command.threadId,
+              messageId: MessageId.make(`auto-followup:${run.userMessageId}`),
+              text: message.text,
+              attachments: message.attachments,
+              ...(message.context === undefined ? {} : { context: message.context }),
+              createdBy: "agent" as const,
+              creationSource: "server" as const,
+              dispatchMode: { type: "queue_after_active" as const },
+            };
+            yield* dispatchMessage(followup, events, effects);
+            yield* recordSubagentFollowup(followup, events).pipe(mapDispatchError(command));
             interaction = { taskId: task.id, kind: "followup" };
             context = `The runtime accepted this request in existing specialist ${child.agentSelection!.id}, child ${child.id}. Work remains pending. Do not send it again.`;
           } else {
@@ -18990,6 +19025,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               result: task.result?.slice(0, 4000) ?? null,
               workAccepted: false,
               workPending: action === "blocked",
+              instruction: AUTO_COORDINATION_NO_ACTION_INSTRUCTION,
               ...(permissionBlocked
                 ? {
                     blocker:
@@ -19053,21 +19089,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           });
         if (command.completeCoordination === true) {
           const actions = yield* projectionStore
-            .getThreadRecords(command.threadId, ["turnItems", "providerThreads"], {
+            .getThreadRecords(command.threadId, ["turnItems"], {
               turnItemRunIds: [run.id],
               turnItemTypes: [...AUTO_COORDINATION_ACTION_TYPES],
             })
             .pipe(mapDispatchError(command));
-          const providerThread = actions.providerThreads.find(
-            (thread) => thread.id === run.providerThreadId,
-          );
-          if (
-            actions.turnItems.some(
-              (item) =>
-                isAutoSpecialistAction(item) &&
-                !isAutoLocalWorkspacePreparation(item, run, providerThread?.driver),
-            )
-          )
+          if (actions.turnItems.some(isAutoSpecialistAction))
             return yield* new OrchestratorDispatchError({
               commandId: command.commandId,
               commandType: command.type,
