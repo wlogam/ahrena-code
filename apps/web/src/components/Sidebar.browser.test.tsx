@@ -523,7 +523,8 @@ describe("sidebar settled pagination", () => {
     using settings = new DisposableStack();
     const previousSettings = getClientSettings();
     settings.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    // Settled chats are listed, and paged, under More > Settled.
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarChatGroupsEnabled: true });
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
     let loaded = 0;
     let failing = false;
@@ -571,14 +572,10 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
+    await screen.getByRole("button", { name: "More status filters" }).click();
+    await page.getByRole("menuitemradio", { name: /Settled/ }).click();
     const settledRows = () =>
-      screen.container.querySelectorAll(
-        '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
-      ).length;
+      screen.container.querySelectorAll('[data-sidebar-row*=":settled-"]').length;
     const retryButton = screen.getByRole("button", {
       name: "Could not load older threads. Retry",
       exact: true,
