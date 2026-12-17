@@ -79,6 +79,7 @@ async function mountAt(path: string, members = ["retro-1", "retro-2", "retro-3",
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     sidebarChatGroupsEnabled: true,
+    groupTabsEnabled: true,
     sidebarChatGroups: [
       { id: "retro", name: "Retro", collapsed: false, threadKeys: members.map(keyOf) },
     ],

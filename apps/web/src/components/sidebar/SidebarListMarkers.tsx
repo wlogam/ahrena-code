@@ -46,7 +46,7 @@ function SortableSidebarMarker(props: {
 }
 
 export function SidebarSectionPlaceholder(props: {
-  marker: "active-placeholder";
+  marker: "active-placeholder" | "settled-placeholder";
   label: string;
   showHint: boolean;
   isDropTarget: boolean;
@@ -56,6 +56,10 @@ export function SidebarSectionPlaceholder(props: {
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
       className="relative mx-0.5 -mb-px h-0"
+      // Revealing on every drag scrolls the list out from under the pointer.
+      revealOverflow={
+        props.marker === "settled-placeholder" && props.showHint && props.isDropTarget
+      }
     >
       {props.showHint ? (
         <div
@@ -107,7 +111,7 @@ export function SidebarDragBoundary(props: {
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "working-header" | "snoozed-header";
+  marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;
   /** A muted trailing count. */
   count: number;
@@ -116,7 +120,12 @@ export function SidebarSectionHeader(props: {
   isDropTarget?: boolean;
   toggle: { expanded: boolean; onToggle: () => void };
 }) {
-  const shelf = props.marker === "working-header" ? "working" : "snoozed";
+  const shelf =
+    props.marker === "working-header"
+      ? "working"
+      : props.marker === "snoozed-header"
+        ? "snoozed"
+        : "settled";
   return (
     <SortableSidebarMarker
       marker={props.marker}

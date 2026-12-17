@@ -557,6 +557,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt`Working section`]
       : []),
+    ...(settings.groupTabsEnabled !== DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled
+      ? [gt`Group tabs`]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-settle inactive threads`]
       : []),
@@ -754,6 +757,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+      groupTabsEnabled: DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -1006,6 +1010,33 @@ export function GeneralSettingsPanel() {
                 updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
               }
               aria-label={gt`Working section`}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("group-tabs")}
+          description={
+            <T>
+              Show the open chat's group as tabs in the chat header, with mod+1 to mod+9 to switch.
+              The sidebar adds a new-session menu per group, sorting, card dragging and Settled
+              under More.
+            </T>
+          }
+          resetAction={
+            settings.groupTabsEnabled !== DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset group tabs to default`}
+                onClick={() =>
+                  updateSettings({ groupTabsEnabled: DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.groupTabsEnabled}
+              onCheckedChange={(checked) => updateSettings({ groupTabsEnabled: Boolean(checked) })}
+              aria-label={gt`Group tabs`}
             />
           }
         />

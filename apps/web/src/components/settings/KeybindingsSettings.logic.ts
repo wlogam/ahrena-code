@@ -69,6 +69,10 @@ export interface KeybindingRow {
 export type WhenVariableOption = string;
 export type KeybindingCommandOption = KeybindingCommand;
 
+export function isGroupTabJumpCommand(command: string): boolean {
+  return command.startsWith("groupTab.jump.");
+}
+
 const CORE_WHEN_VARIABLES = [
   "terminalFocus",
   "terminalOpen",

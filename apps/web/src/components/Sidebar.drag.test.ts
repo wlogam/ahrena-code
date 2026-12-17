@@ -12,10 +12,10 @@ import {
   sidebarMarkerId,
   type SidebarListItem,
   type SidebarListMarker,
-  type SidebarListSection,
+  type SidebarSection,
 } from "./Sidebar.logic";
 
-const thread = (key: string, section: SidebarListSection): SidebarListItem => ({
+const thread = (key: string, section: SidebarSection): SidebarListItem => ({
   kind: "thread",
   key,
   section,
@@ -23,7 +23,7 @@ const thread = (key: string, section: SidebarListSection): SidebarListItem => ({
 const marker = (marker: SidebarListMarker): SidebarListItem => ({ kind: "marker", marker });
 const pinnedHeader = marker("pinned-header");
 const divider = marker("pinned-divider");
-const shelfHeader = marker("snoozed-header");
+const settledHeader = marker("settled-header");
 const stationary = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
 
 function layout(
@@ -78,7 +78,8 @@ describe("sidebar collision detection", () => {
       pinnedHeader,
       divider,
       ...(blockedAboveSource ? rows.toReversed() : rows),
-      shelfHeader,
+      settledHeader,
+      marker("settled-placeholder"),
     ];
     const { rects, activeIndex, overIndex } = layout(items, "source", "blocked");
     const collisionRect = rects[overIndex]!;
@@ -106,6 +107,7 @@ describe("sidebar collision detection", () => {
     { sourceSection: "active", pins: 0 },
     { sourceSection: "active", pins: 1 },
     { sourceSection: "pinned", pins: 1 },
+    { sourceSection: "settled", pins: 1 },
   ] as const)(
     "switches on crossing the divider row from $sourceSection with $pins pins",
     ({ sourceSection, pins }) => {
@@ -116,7 +118,8 @@ describe("sidebar collision detection", () => {
         divider,
         thread("a", "active"),
         ...(sourceSection === "active" ? [thread("source", "active")] : []),
-        shelfHeader,
+        settledHeader,
+        ...(sourceSection === "settled" ? [thread("source", "settled")] : []),
       ];
       const { rects, activeIndex } = layout(items, "source", "a");
       const sourceRect = rects[activeIndex]!;
@@ -162,7 +165,7 @@ describe("sidebar collision detection", () => {
               current:
                 item === divider
                   ? boundaryNode
-                  : item === shelfHeader
+                  : item === settledHeader
                     ? ({ getBoundingClientRect: () => ({ top: 600 }) } as unknown as HTMLElement)
                     : null,
             },
@@ -203,8 +206,16 @@ describe("sidebar drag projection", () => {
         thread("a2", "active"),
         marker("snoozed-header"),
         thread("z", "snoozed"),
+        settledHeader,
+        marker("settled-placeholder"),
+        thread("s", "settled"),
       ];
-      const input = { items, snoozedThreadCount: 1 };
+      const input = {
+        items,
+        settledOrder: ["z", "s"],
+        settledExpanded: true,
+        snoozedThreadCount: 1,
+      };
       const reordered = preview(input, active, over);
       expect([...reordered.values()].some((transform) => transform?.y !== 0)).toBe(true);
 
@@ -221,12 +232,16 @@ describe("sidebar drag projection", () => {
     thread("p2", "pinned"),
     divider,
     thread("a1", "active"),
-    shelfHeader,
-    thread("s1", "snoozed"),
+    settledHeader,
+    thread("s1", "settled"),
   ];
 
   it("keeps the pinned header above the gap when a lower pin moves to the top", () => {
-    const result = preview({ items: pinned }, "p2", sidebarMarkerId("pinned-header"));
+    const result = preview(
+      { items: pinned, settledOrder: [], settledExpanded: true },
+      "p2",
+      sidebarMarkerId("pinned-header"),
+    );
     expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
     expect(result.get("p1")).toEqual({ ...stationary, y: 83 });
     expect(result.get(sidebarMarkerId("pinned-divider"))).toEqual(stationary);
@@ -242,17 +257,37 @@ describe("sidebar drag projection", () => {
         divider,
         thread("a1", "active"),
         thread("a2", "active"),
-        shelfHeader,
-        thread("s", "snoozed"),
+        settledHeader,
+        thread("s", "settled"),
       ];
-      const result = preview({ items }, "p", over);
+      const result = preview({ items, settledOrder: [], settledExpanded: true }, "p", over);
       expect(result.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
       expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(-83);
       expect(result.get("a1")?.y).toBe(a1Offset);
       expect(result.get("a2")?.y).toBe(a2Offset);
-      expect(result.get(sidebarMarkerId("snoozed-header"))?.y).toBe(0);
+      expect(result.get(sidebarMarkerId("settled-header"))?.y).toBe(0);
     },
   );
+
+  it("uses the canonical settled rank and the destination's slim height", () => {
+    const items = [
+      pinnedHeader,
+      thread("p", "pinned"),
+      divider,
+      thread("a", "active"),
+      settledHeader,
+      thread("s1", "settled"),
+      thread("s2", "settled"),
+    ];
+    const result = preview(
+      { items, settledOrder: ["s1", "a", "s2"], settledExpanded: true },
+      "a",
+      "s2",
+    );
+    expect(result.get(sidebarMarkerId("settled-header"))?.y).toBe(-46);
+    expect(result.get("s1")?.y).toBe(-46);
+    expect(result.get("s2")?.y).toBe(-9);
+  });
 
   it.each([["a1", 83]] as const)(
     "reserves a full card at the pointer slot over %s when a slim row enters Active",
@@ -263,18 +298,22 @@ describe("sidebar drag projection", () => {
         divider,
         thread("a1", "active"),
         thread("a2", "active"),
-        shelfHeader,
-        thread("s", "snoozed"),
+        settledHeader,
+        thread("s", "settled"),
       ];
-      const result = preview({ items, snoozedThreadCount: 2 }, "s", over);
+      const result = preview({ items, settledOrder: [], settledExpanded: true }, "s", over);
       expect(result.get("a1")?.y).toBe(firstOffset);
       expect(result.get("a2")?.y).toBe(83);
-      expect(result.get(sidebarMarkerId("snoozed-header"))?.y).toBe(83);
+      expect(result.get(sidebarMarkerId("settled-header"))?.y).toBe(83);
     },
   );
 
   it("updates the projection when the target or measured geometry changes", () => {
-    const strategy = createSidebarSortingStrategy({ items: pinned });
+    const strategy = createSidebarSortingStrategy({
+      items: pinned,
+      settledOrder: [],
+      settledExpanded: true,
+    });
     const args = layout(pinned, "p1", "p1");
     expect(strategy({ ...args, index: 2 })?.y).toBe(0);
     expect(strategy({ ...args, index: 2, overIndex: 4 })?.y).toBe(-83);
