@@ -547,6 +547,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
+    id: "group-tabs",
+    title: msg("Group tabs"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("chat group tabs header strip settled more new session plus drag cards sort shortcuts"),
+    ],
+  },
+  {
     id: "central-workspace-tabs",
     title: msg("Central workspace tabs"),
     to: "/settings/labs",

@@ -523,8 +523,90 @@ describe("sidebar settled pagination", () => {
     using settings = new DisposableStack();
     const previousSettings = getClientSettings();
     settings.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    // Threads below `loaded` are listed; a page past them fails while `failing` is set.
+    let loaded = 0;
+    let failing = false;
+    const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
+    using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => {
+      const [, setVersion] = useState(0);
+      if (!failing) loaded = Math.max(loaded, input.visibleCount);
+      return {
+        ...originalShelf(input),
+        isListed: (thread) => Number(thread.id.split("-")[1]) < loaded,
+        failed: input.visibleCount > loaded,
+        retry: () => {
+          if (input.visibleCount <= loaded) return;
+          failing = false;
+          setVersion((version) => version + 1);
+        },
+      };
+    });
+    const activeProject = project("active");
+    const threads = Array.from({ length: 70 }, (_, index) =>
+      makeThreadFixture({
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+        id: ThreadId.make(`settled-${String(index).padStart(2, "0")}`),
+        title: `Settled thread ${index}`,
+        settledOverride: "settled",
+        settledAt: "2026-01-01T00:00:00.000Z",
+      }),
+    );
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          activeProject.environmentId,
+          {
+            scratchWorkspaceRoot: null,
+            shellThreadFamilies: false,
+          } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const shelf = screen.container.querySelector<HTMLElement>(
+      '[data-sidebar-row="shelf:settled"]',
+    )!;
+    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
+    const settledRows = () =>
+      screen.container.querySelectorAll(
+        '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
+      ).length;
+    const retryButton = screen.getByRole("button", {
+      name: "Could not load older threads. Retry",
+      exact: true,
+    });
+    const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
+
+    await expect.element(moreButton).toBeInTheDocument();
+    expect(settledRows()).toBe(10);
+
+    failing = true;
+    await act(() => (moreButton.element() as HTMLButtonElement).click());
+    await expect.element(retryButton).toBeInTheDocument();
+    expect(settledRows()).toBe(10);
+    await act(() => (retryButton.element() as HTMLButtonElement).click());
+    await expect.element(moreButton).toBeInTheDocument();
+    expect(settledRows()).toBe(35);
+  });
+
+  it("retries a failed page without revealing another one, with group tabs on", async () => {
+    using settings = new DisposableStack();
+    const previousSettings = getClientSettings();
+    settings.defer(() => __setClientSettingsForTests(previousSettings));
     // Settled chats are listed, and paged, under More > Settled.
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarChatGroupsEnabled: true });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarChatGroupsEnabled: true,
+      groupTabsEnabled: true,
+    });
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
     let loaded = 0;
     let failing = false;
@@ -1151,6 +1233,7 @@ async function renderDraggableChatGroups(cleanup: AsyncDisposableStack) {
     scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
   __setClientSettingsForTests({
     ...BASE_CLIENT_SETTINGS,
+    groupTabsEnabled: true,
     sidebarChatGroups: [
       { id: "platform", name: "Platform", collapsed: false, threadKeys: [keyOf(a!), keyOf(a2!)] },
       { id: "infra", name: "Infra", collapsed: true, threadKeys: [keyOf(b!)] },
@@ -1260,6 +1343,134 @@ describe("Ahrena chat groups", () => {
     };
     __setClientSettingsForTests({
       ...BASE_CLIENT_SETTINGS,
+      sidebarChatGroups: [
+        {
+          id: "platform",
+          name: "Platform",
+          collapsed: false,
+          threadKeys: [
+            scopedThreadKey(scopeThreadRef(idle.environmentId, idle.id)),
+            scopedThreadKey(scopeThreadRef(waiting.environmentId, waiting.id)),
+          ],
+        },
+      ],
+    });
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([idle, waiting, ungrouped, pinned]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: scopeProjectRef(proj.environmentId, proj.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    expect(
+      screen.container
+        .querySelector('[role="toolbar"][aria-label="Thread status"]')
+        ?.closest('[data-slot="scroll-area-viewport"]'),
+    ).toBeNull();
+    await screen.getByRole("button", { name: "Group options" }).click();
+    await page.getByRole("menuitem", { name: "Pin group", exact: true }).click();
+    expect(getClientSettings().sidebarPinnedGroupIds).toEqual(["platform"]);
+    await screen.getByRole("button", { name: "Group options" }).click();
+    await page.getByRole("menuitem", { name: "Unpin group", exact: true }).click();
+    expect(getClientSettings().sidebarPinnedGroupIds).toEqual([]);
+    const idleKey = scopedThreadKey(scopeThreadRef(idle.environmentId, idle.id));
+    const cardBefore = screen.container.querySelector(`[data-sidebar-row="${idleKey}"]`)!;
+    const classesBefore = cardBefore.className;
+    const titleBefore = screen.getByText(idle.title, { exact: true });
+    await expect.element(titleBefore).toBeVisible();
+    const search = screen.getByRole("combobox", { name: "Search threads" });
+    await search.fill("aws");
+    await expect.element(screen.getByText(idle.title, { exact: true })).toBeVisible();
+    const cardAfter = screen.container.querySelector(`[data-sidebar-row="${idleKey}"]`)!;
+    expect(cardAfter.className).toBe(classesBefore);
+    expect(cardAfter.getAttribute("data-testid")).toBe("sidebar-row-card");
+    expect(cardAfter.querySelector("mark")?.textContent).toBe("AWS");
+    expect(cardAfter.querySelector('[aria-label="Coordinating agent: Athena"]')).not.toBeNull();
+    await expect.element(screen.getByRole("button", { name: /Pinned/ }).first()).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Ungrouped/ }).first()).toBeVisible();
+    await expect.element(screen.getByText(waiting.title, { exact: true })).not.toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}");
+    const searchInput = screen.container.querySelector<HTMLInputElement>(
+      '[aria-label="Search threads"]',
+    )!;
+    const activeResult = screen.container.querySelector(
+      `#${searchInput.getAttribute("aria-activedescendant")}`,
+    );
+    expect(activeResult?.getAttribute("data-testid")).toBe("sidebar-row-card");
+    expect(activeResult?.getAttribute("aria-selected")).toBe("true");
+    await search.fill("");
+    expect(screen.container.querySelector(`[data-sidebar-row="${idleKey}"] mark`)).toBeNull();
+    await screen.getByRole("button", { name: "More status filters" }).click();
+    await expect.element(page.getByRole("menuitemradio", { name: /Snoozed/ })).toBeVisible();
+    await page.getByRole("menuitemradio", { name: /Settled/ }).click();
+    await expect.element(screen.getByText(idle.title, { exact: true })).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Clear status filter" }).click();
+    await screen.getByRole("button", { name: /^Idle/ }).click();
+    await expect.element(screen.getByText(idle.title, { exact: true })).toBeVisible();
+    await expect.element(screen.getByText(waiting.title, { exact: true })).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: /^Attention/ }).click();
+    await expect.element(screen.getByText(waiting.title, { exact: true })).toBeVisible();
+    expect(
+      screen.container.querySelector(
+        `[data-thread-item="${scopedThreadKey(scopeThreadRef(idle.environmentId, idle.id))}"]`,
+      ),
+    ).toBeNull();
+    await expect.element(screen.getByRole("button", { name: /Platform/ }).first()).toBeVisible();
+    expect(screen.container.querySelector('[aria-label^="Coordinating agent:"]')).not.toBeNull();
+    expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(2);
+    const groupHeader = screen.getByRole("button", { name: /Platform/ }).first();
+    await groupHeader.click();
+    await expect.element(groupHeader).toHaveAttribute("aria-expanded", "false");
+    await expect.element(screen.getByText(waiting.title, { exact: true })).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: /^Attention/ }).click();
+    await expect.element(groupHeader).toHaveAttribute("aria-expanded", "false");
+    await expect.element(screen.getByText(idle.title, { exact: true })).not.toBeInTheDocument();
+    await groupHeader.click();
+    await expect.element(groupHeader).toHaveAttribute("aria-expanded", "true");
+    await expect.element(screen.getByText(idle.title, { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Athena", { exact: true })).toBeVisible();
+    const ungroupedHeader = screen.getByRole("button", { name: /Ungrouped/ }).first();
+    await ungroupedHeader.click();
+    await expect.element(ungroupedHeader).toHaveAttribute("aria-expanded", "false");
+    await expect
+      .element(screen.getByText(ungrouped.title, { exact: true }))
+      .not.toBeInTheDocument();
+    expect(getClientSettings().sidebarUngroupedCollapsed).toBe(true);
+    await ungroupedHeader.click();
+    await expect.element(screen.getByText(ungrouped.title, { exact: true })).toBeVisible();
+    expect(getClientSettings().sidebarChatGroups[0]?.threadKeys).toHaveLength(2);
+  });
+
+  it("filters inside groups and shows the coordinating agent without changing conversations, with group tabs on", async () => {
+    using cleanup = new DisposableStack();
+    const previousSettings = getClientSettings();
+    cleanup.defer(() => __setClientSettingsForTests(previousSettings));
+    const proj = project("platform");
+    const idle = {
+      ...threadShell(proj.id, 1),
+      title: "AWS architecture",
+      agentSelection: ATHENA_FRAMEWORK_AGENT,
+    };
+    const waiting = { ...threadShell(proj.id, 2), hasPendingUserInput: true };
+    const ungrouped = { ...threadShell(proj.id, 3), title: "AWS credentials" };
+    const pinned = {
+      ...threadShell(proj.id, 4),
+      title: "AWS rollout",
+      pinnedAt: "2026-12-10T00:00:00.000Z",
+    };
+    __setClientSettingsForTests({
+      ...BASE_CLIENT_SETTINGS,
+      groupTabsEnabled: true,
       sidebarChatGroups: [
         {
           id: "platform",

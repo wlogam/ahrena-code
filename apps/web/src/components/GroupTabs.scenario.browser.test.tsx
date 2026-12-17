@@ -7,7 +7,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { __setClientSettingsForTests, persistClientSettingsUpdate } from "~/hooks/useSettings";
 import { startWorkspaceFocus } from "~/lib/workspaceFocus";
 import { getRouter } from "~/router";
 import {
@@ -17,7 +17,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { render } from "../../test/render";
+import { act, render } from "../../test/render";
 
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
   const [actual, { fakeDriver }, Layer] = await Promise.all([
@@ -45,10 +45,11 @@ const solo = { ...threadWithHistory("solo-1", 1), title: "Solo thread" };
 const obsidianNotes = { ...threadWithHistory("mac-2", 1), title: "Obsidian notes" };
 const keyOf = (thread: { readonly id: string }) => `${ENVIRONMENT_ID}:${thread.id}`;
 
-async function mountAt(threadId: string) {
-  __setClientSettingsForTests({
+function groupSettings(groupTabsEnabled: boolean) {
+  return {
     ...DEFAULT_CLIENT_SETTINGS,
     sidebarChatGroupsEnabled: true,
+    groupTabsEnabled,
     sidebarChatGroups: [
       {
         id: "mac",
@@ -59,7 +60,11 @@ async function mountAt(threadId: string) {
       { id: "retro", name: "Retro", collapsed: false, threadKeys: retro.map(keyOf) },
     ],
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
+  };
+}
+
+async function mountAt(threadId: string, groupTabsEnabled = true) {
+  __setClientSettingsForTests(groupSettings(groupTabsEnabled));
   await page.viewport(1440, 960);
   const router = getRouter(
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${threadId}`] }),
@@ -67,6 +72,50 @@ async function mountAt(threadId: string) {
   await router.load();
   return { router, app: await render(<AppRoot router={router} />, { router: false }) };
 }
+
+it("keeps the header, status row and group headers as they were while group tabs are off", async () => {
+  using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { router, app } = await mountAt("retro-1", false);
+  await using _app = app;
+  const header = page.getByRole("button", { name: "Thread actions for Spec do catálogo" });
+  await expect.element(header).toBeVisible();
+  await expect.element(header.getByRole("heading", { name: "Spec do catálogo" })).toBeVisible();
+  expect(document.querySelector("[data-group-tabs]")).toBeNull();
+  await expect
+    .element(page.getByRole("region", { name: "Group sessions" }))
+    .not.toBeInTheDocument();
+
+  const status = page.getByRole("toolbar", { name: "Thread status" });
+  await expect.element(status).toBeVisible();
+  await expect.element(page.getByRole("tab", { name: /^All/ })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Sort" })).not.toBeInTheDocument();
+  expect(document.querySelector("[data-sidebar-toggle-for]")).toBeNull();
+
+  const retroHeader = page.getByRole("button", { name: /^Retro/ });
+  await userEvent.click(retroHeader);
+  await expect.element(retroHeader).toHaveAttribute("aria-expanded", "false");
+  expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-1`);
+  await userEvent.click(retroHeader);
+  await expect.element(retroHeader).toHaveAttribute("aria-expanded", "true");
+
+  await userEvent.click(page.getByRole("button", { name: "New chat in group" }).first());
+  await expect.element(page.getByRole("menuitem").first()).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Claude session" }))
+    .not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  await act(() =>
+    persistClientSettingsUpdate((current) => ({ ...current, groupTabsEnabled: true })),
+  );
+  const strip = page.getByRole("tablist", { name: "Sessions in group Retro" });
+  await expect.element(strip.getByRole("tab")).toHaveLength(4);
+  await expect.element(page.getByRole("tab", { name: /^All/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Sort" })).toBeVisible();
+});
 
 it("shows the group's strip, switches, jumps by number, and settles from the tab", async () => {
   using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {

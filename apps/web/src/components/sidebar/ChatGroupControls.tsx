@@ -15,6 +15,7 @@ import {
   PlusIcon,
   PinIcon,
   PinOffIcon,
+  XIcon,
 } from "lucide-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
@@ -229,6 +230,130 @@ export function ChatStatusTabs(props: {
   );
 }
 
+/** The status row the sidebar keeps while group tabs are off. */
+export function ClassicChatStatusTabs(props: {
+  value: ChatStatusFilter;
+  onChange: (value: ChatStatusFilter) => void;
+  threads: readonly EnvironmentThreadShell[];
+  settledCount: number;
+  now: string;
+}) {
+  const gt = useGT();
+  const labels = useChatStatusLabels();
+  const keys = ["attention", "working", "idle"] as const;
+  const moreKeys = ["snoozed", "settled", "problem"] as const;
+  const moreSelected = moreKeys.find((key) => key === props.value);
+  const loadedSettled = props.threads.filter(
+    (thread) => thread.settledOverride === "settled",
+  ).length;
+  const countFor = (key: ChatStatus) =>
+    props.threads.filter((thread) => chatStatus(thread, props.now) === key).length +
+    (key === "settled" ? Math.max(0, props.settledCount - loadedSettled) : 0);
+  const rowSelected = keys.some((key) => key === props.value);
+  return (
+    <div className="@container mx-2 mb-2 pt-2">
+      <div className="flex min-w-0 items-stretch gap-1 border-b border-sidebar-border">
+        <div
+          role="toolbar"
+          aria-label={gt`Thread status`}
+          className="flex min-w-0 flex-1 gap-1 overflow-x-auto @max-[15rem]:gap-0"
+        >
+          {keys.map((key, index) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={props.value === key}
+              tabIndex={props.value === key || (!rowSelected && index === 0) ? 0 : -1}
+              onClick={() => props.onChange(props.value === key ? "all" : key)}
+              onKeyDown={(event) => {
+                const next =
+                  event.key === "ArrowRight"
+                    ? (index + 1) % keys.length
+                    : event.key === "ArrowLeft"
+                      ? (index + keys.length - 1) % keys.length
+                      : event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? keys.length - 1
+                          : null;
+                if (next === null) return;
+                event.preventDefault();
+                event.currentTarget.parentElement
+                  ?.querySelectorAll<HTMLButtonElement>("button")
+                  [next]?.focus();
+              }}
+              className={cn(
+                "flex min-w-0 grow items-center justify-center gap-1 border-b-2 border-transparent px-1 py-2 text-2xs text-muted-foreground @max-[15rem]:px-0.5 outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                props.value === key && "border-warning text-warning-foreground",
+              )}
+            >
+              <span className="truncate">{key === "attention" ? gt`Attention` : labels[key]}</span>
+              <span className="shrink-0 text-2xs tabular-nums @max-[15rem]:sr-only">
+                {countFor(key)}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div
+          className={cn(
+            "flex items-center border-b-2 border-transparent",
+            moreSelected && "border-warning",
+          )}
+        >
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button variant="ghost" size="compact" aria-label={gt`More status filters`} />
+              }
+            >
+              {gt`More`}
+              {moreSelected ? <span className="sr-only">{labels[moreSelected]}</span> : null}
+              <ChevronDownIcon aria-hidden className="@max-[15rem]:hidden" />
+            </MenuTrigger>
+            <MenuPopup align="end" width="content">
+              <MenuRadioGroup
+                value={props.value}
+                onValueChange={(value) => {
+                  if (moreKeys.some((key) => key === value))
+                    props.onChange(value as ChatStatusFilter);
+                }}
+              >
+                {moreKeys.map((key) => {
+                  const Icon = icons[key];
+                  return (
+                    <MenuRadioItem key={key} value={key} closeOnClick>
+                      <span className="flex items-center gap-2">
+                        <Icon aria-hidden />
+                        <span>{labels[key]}</span>
+                        <span className="ml-auto pl-3 text-2xs tabular-nums text-muted-foreground">
+                          {countFor(key)}
+                        </span>
+                      </span>
+                    </MenuRadioItem>
+                  );
+                })}
+              </MenuRadioGroup>
+            </MenuPopup>
+          </Menu>
+        </div>
+      </div>
+      {moreSelected ? (
+        <div className="flex items-center gap-1 pt-1 text-xs text-muted-foreground" role="status">
+          {labels[moreSelected]}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={gt`Clear status filter`}
+            onClick={() => props.onChange("all")}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function SettledFolderHeader(props: { label: string; count: number }) {
   return (
     <li className="flex items-center gap-2 px-2 py-2 text-xs font-medium">
@@ -311,8 +436,9 @@ export function ChatGroupHeader(props: {
   dropTarget?: boolean;
   now: string;
   projects: readonly { ref: ScopedProjectRef; label: string }[];
-  onNewThread: (project: ScopedProjectRef, kind: NewSessionProvider) => void;
-  onOpenLatest: () => void;
+  onNewThread: (project: ScopedProjectRef, kind?: NewSessionProvider) => void;
+  /** With group tabs on, the name opens the latest chat and a separate chevron folds the group. */
+  onOpenLatest?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const unavailableOf = useNewSessionUnavailable();
@@ -328,6 +454,7 @@ export function ChatGroupHeader(props: {
     settings.sidebarPinnedGroupIds.includes(props.group.id),
   );
   const name = pinned ? gt`Pinned chats` : props.group.id ? props.group.name : gt`Ungrouped`;
+  const groupTabs = props.onOpenLatest !== undefined;
   const setCollapsed = (collapsed: boolean) => {
     void persistClientSettingsUpdate((current) => ({
       ...current,
@@ -347,29 +474,43 @@ export function ChatGroupHeader(props: {
       ref={setNodeRef}
       className={cn(
         "mt-2 flex list-none items-center rounded-md",
-        (isOver || props.dropTarget) && "bg-primary/10 ring-2 ring-primary",
+        groupTabs
+          ? (isOver || props.dropTarget) && "bg-primary/10 ring-2 ring-primary"
+          : isOver && "bg-primary/10 ring-1 ring-primary",
       )}
     >
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        tabIndex={-1}
-        data-sidebar-toggle-for={`chat-group:${props.group.id}`}
-        aria-label={props.expanded ? gt`Collapse group` : gt`Expand group`}
-        onClick={() => setCollapsed(props.expanded)}
-      >
-        <ChevronDownIcon aria-hidden className={cn(!props.expanded && "-rotate-90")} />
-      </Button>
+      {groupTabs ? (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabIndex={-1}
+          data-sidebar-toggle-for={`chat-group:${props.group.id}`}
+          aria-label={props.expanded ? gt`Collapse group` : gt`Expand group`}
+          onClick={() => setCollapsed(props.expanded)}
+        >
+          <ChevronDownIcon aria-hidden className={cn(!props.expanded && "-rotate-90")} />
+        </Button>
+      ) : null}
       <button
         type="button"
         data-sidebar-row={`chat-group:${props.group.id}`}
         aria-expanded={props.expanded}
-        className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2 py-2 pr-2 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          !groupTabs && "pl-2",
+        )}
         onClick={() => {
+          if (!props.onOpenLatest) return setCollapsed(props.expanded);
           props.onOpenLatest();
           if (!props.expanded) setCollapsed(false);
         }}
       >
+        {groupTabs ? null : (
+          <ChevronDownIcon
+            aria-hidden
+            className={cn("size-3 shrink-0", !props.expanded && "-rotate-90")}
+          />
+        )}
         {pinned || groupPinned ? <PinIcon aria-hidden className="size-3 shrink-0" /> : null}
         <span className="truncate">{name}</span>
         <span className="text-muted-foreground">{props.members.length}</span>
@@ -400,7 +541,16 @@ export function ChatGroupHeader(props: {
             <PlusIcon />
           </MenuTrigger>
           <MenuPopup>
-            {props.projects.length === 1 ? (
+            {!groupTabs ? (
+              props.projects.map((project) => (
+                <MenuItem
+                  key={`${project.ref.environmentId}:${project.ref.projectId}`}
+                  onClick={() => props.onNewThread(project.ref)}
+                >
+                  {project.label}
+                </MenuItem>
+              ))
+            ) : props.projects.length === 1 ? (
               <NewSessionMenuItems
                 terminal={false}
                 unavailable={unavailableOf(

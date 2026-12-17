@@ -646,6 +646,8 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 type SidebarThreadRowProps = {
   organizationStatus?: boolean;
   groupLabel?: string | null;
+  /** A held card shows the origin mark beneath it, so it turns translucent. */
+  translucentWhileHeld?: boolean;
   search?:
     | {
         query: string;
@@ -1104,7 +1106,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     props.sortable?.isDragging &&
       cn(
         "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground shadow-lg",
-        props.organizationStatus ? "opacity-80" : "opacity-100",
+        props.translucentWhileHeld ? "opacity-80" : "opacity-100",
       ),
   );
   const sortable = props.sortable;

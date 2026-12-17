@@ -96,6 +96,7 @@ export const ChatHeader = memo(function ChatHeader({
 }: ChatHeaderProps) {
   const gt = useGT();
   const projects = useProjects();
+  const groupTabsEnabled = useClientSettings((settings) => settings.groupTabsEnabled);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const activeProjectName = activeProject
     ? activeProject.isScratch
@@ -454,22 +455,26 @@ export const ChatHeader = memo(function ChatHeader({
             </WorkspaceBreadcrumbSeparator>
           </>
         ) : null}
-        <ChatGroupTabs
-          environmentId={activeThreadEnvironmentId}
-          threadId={activeThreadId}
-          title={activeThreadTitle}
-          menuTriggerRef={tabMenuTriggerRef}
-          {...(isServerThread ? { onOpenThreadMenu: openMenuFromTitle } : {})}
-          fallback={titleItem}
-          showFallback={isRenamingTitle}
-          actions={
-            <>
-              {linkOriginBadge}
-              {threadActions}
-            </>
-          }
-          onNewTerminal={onNewTerminal}
-        />
+        {groupTabsEnabled ? (
+          <ChatGroupTabs
+            environmentId={activeThreadEnvironmentId}
+            threadId={activeThreadId}
+            title={activeThreadTitle}
+            menuTriggerRef={tabMenuTriggerRef}
+            {...(isServerThread ? { onOpenThreadMenu: openMenuFromTitle } : {})}
+            fallback={titleItem}
+            showFallback={isRenamingTitle}
+            actions={
+              <>
+                {linkOriginBadge}
+                {threadActions}
+              </>
+            }
+            onNewTerminal={onNewTerminal}
+          />
+        ) : (
+          titleItem
+        )}
       </WorkspaceBreadcrumb>
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
