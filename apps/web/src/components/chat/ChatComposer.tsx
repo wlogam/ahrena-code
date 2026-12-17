@@ -2110,7 +2110,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isComposerApprovalState ||
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
-  const dictationSendRef = useRef<DictationSend | null>(null);
+  const dictationSendRef = useRef<{
+    readonly ownerKey: string;
+    readonly send: DictationSend;
+  } | null>(null);
   const finishAndSendEnabled = useClientSettings((settings) => settings.voiceFinishAndSendEnabled);
   const startKey = attachmentTargetKey;
   const speechInput = useEnvironmentSpeechInput({
@@ -2132,7 +2135,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           },
           submit: (text) => {
             const live = composerMountedRef.current && attachmentTargetKeyRef.current === startKey;
-            const send = live ? captureDictationSubmission() : dictationSendRef.current;
+            const frozen = dictationSendRef.current;
+            const send = live
+              ? captureDictationSubmission()
+              : frozen?.ownerKey === startKey
+                ? frozen.send
+                : null;
             return send ? send(text) : false;
           },
           // The route, not the draft target: a queued-message edit has a draft id but no route.
@@ -2456,7 +2464,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       dispatchMode?: ComposerDispatchMode,
       submissionIntent?: ComposerSubmissionIntent,
       options?: { readonly afterDictation?: boolean },
-    ) => void
+    ) => boolean | void
   >(() => {});
   /** Captures what sending this draft after dictation needs, so it still works once the composer is gone. */
   const captureDictationSubmission = useStableCallback(
@@ -2480,8 +2488,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const stillLive =
           composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey;
         if (stillLive) {
-          submitComposerRef.current(dispatchMode, submissionIntent, { afterDictation: true });
-          return;
+          const submitted = submitComposerRef.current(dispatchMode, submissionIntent, {
+            afterDictation: true,
+          });
+          return submitted === false ? false : undefined;
         }
         if (
           !capturedDetachedSend ||
@@ -4135,7 +4145,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- re-captures the recording draft's send each commit while it records, because the cleanup only sees the newer render once another thread is shown
   useLayoutEffect(() => {
     if (!finishAndSendEnabled || !voiceInputActive || questionAttachmentTarget !== null) return;
-    const frozen = captureDictationSubmission();
+    const frozen = { ownerKey: attachmentTargetKey, send: captureDictationSubmission() };
     return () => {
       dictationSendRef.current = frozen;
     };
