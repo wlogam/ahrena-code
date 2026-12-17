@@ -429,6 +429,66 @@ export function NewChatGroupButton() {
     </>
   );
 }
+function NewSessionInProjectMenuItems(props: {
+  projects: readonly { ref: ScopedProjectRef; label: string }[];
+  onNewThread: (project: ScopedProjectRef, kind?: NewSessionProvider) => void;
+}) {
+  const unavailableOf = useNewSessionUnavailable();
+  if (props.projects.length === 1) {
+    const project = props.projects[0]!;
+    return (
+      <NewSessionMenuItems
+        terminal={false}
+        unavailable={unavailableOf(project.ref.environmentId, project.ref.projectId)}
+        onSelect={(kind) => {
+          if (kind !== "terminal") props.onNewThread(project.ref, kind);
+        }}
+      />
+    );
+  }
+  return props.projects.map((project) => (
+    <MenuSub key={`${project.ref.environmentId}:${project.ref.projectId}`}>
+      <MenuSubTrigger>{project.label}</MenuSubTrigger>
+      <MenuSubPopup>
+        <NewSessionMenuItems
+          terminal={false}
+          unavailable={unavailableOf(project.ref.environmentId, project.ref.projectId)}
+          onSelect={(kind) => {
+            if (kind !== "terminal") props.onNewThread(project.ref, kind);
+          }}
+        />
+      </MenuSubPopup>
+    </MenuSub>
+  ));
+}
+
+/** Heads the Most recent list, where chats are not under a group, and starts one in no group. */
+export function RecentChatsHeader(props: {
+  count: number;
+  projects: readonly { ref: ScopedProjectRef; label: string }[];
+  onNewThread: (project: ScopedProjectRef, kind?: NewSessionProvider) => void;
+}) {
+  const gt = useGT();
+  return (
+    <li className="mt-2 flex list-none items-center rounded-md">
+      <span className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2 pl-2 text-xs font-medium">
+        <span className="truncate">{gt`Most recent`}</span>
+        <span className="text-muted-foreground">{props.count}</span>
+      </span>
+      <Menu>
+        <MenuTrigger
+          render={<Button variant="ghost" size="icon-sm" aria-label={gt`New chat with no group`} />}
+        >
+          <PlusIcon />
+        </MenuTrigger>
+        <MenuPopup>
+          <NewSessionInProjectMenuItems projects={props.projects} onNewThread={props.onNewThread} />
+        </MenuPopup>
+      </Menu>
+    </li>
+  );
+}
+
 export function ChatGroupHeader(props: {
   group: ChatGroup;
   members: readonly EnvironmentThreadShell[];
@@ -441,7 +501,6 @@ export function ChatGroupHeader(props: {
   onOpenLatest?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const unavailableOf = useNewSessionUnavailable();
   const labels = useChatStatusLabels();
   const [editing, setEditing] = useState(false);
   const { setNodeRef, isOver } = useDroppable({
@@ -550,32 +609,11 @@ export function ChatGroupHeader(props: {
                   {project.label}
                 </MenuItem>
               ))
-            ) : props.projects.length === 1 ? (
-              <NewSessionMenuItems
-                terminal={false}
-                unavailable={unavailableOf(
-                  props.projects[0]!.ref.environmentId,
-                  props.projects[0]!.ref.projectId,
-                )}
-                onSelect={(kind) => {
-                  if (kind !== "terminal") props.onNewThread(props.projects[0]!.ref, kind);
-                }}
-              />
             ) : (
-              props.projects.map((project) => (
-                <MenuSub key={`${project.ref.environmentId}:${project.ref.projectId}`}>
-                  <MenuSubTrigger>{project.label}</MenuSubTrigger>
-                  <MenuSubPopup>
-                    <NewSessionMenuItems
-                      terminal={false}
-                      unavailable={unavailableOf(project.ref.environmentId, project.ref.projectId)}
-                      onSelect={(kind) => {
-                        if (kind !== "terminal") props.onNewThread(project.ref, kind);
-                      }}
-                    />
-                  </MenuSubPopup>
-                </MenuSub>
-              ))
+              <NewSessionInProjectMenuItems
+                projects={props.projects}
+                onNewThread={props.onNewThread}
+              />
             )}
           </MenuPopup>
         </Menu>

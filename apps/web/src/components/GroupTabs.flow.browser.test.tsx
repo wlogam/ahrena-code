@@ -288,6 +288,73 @@ it("keeps the group's order in the strip when the sidebar sorts by most recent, 
   expect(app.container.querySelectorAll("[data-thread-item]").length).toBe(4);
 });
 
+const groupLine = (app: { container: HTMLElement }, threadId: string) =>
+  app.container
+    .querySelector(`[data-sidebar-row="${keyOf(threadId)}"]`)
+    ?.querySelector<HTMLElement>('[data-testid="sidebar-row-group"]') ?? null;
+const sortByMostRecent = async () => {
+  await userEvent.click(page.getByRole("button", { name: "Sort" }));
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Most recent" }));
+};
+
+it("shows each card's group on its last line under Most recent, and never by group", async () => {
+  using _sort = sortStorage();
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER],
+  });
+  const { app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`, ["retro-1", "retro-2"]);
+  await using _app = app;
+  await vi.waitFor(() => expect(sidebarRow(app, "retro-1")).not.toBeNull());
+  expect(app.container.querySelectorAll('[data-testid="sidebar-row-group"]')).toHaveLength(0);
+  await sortByMostRecent();
+  await vi.waitFor(() => expect(groupLine(app, "retro-1")).not.toBeNull());
+  const card = sidebarRow(app, "retro-1")!;
+  expect(groupLine(app, "retro-1")!.textContent).toBe("Retro");
+  expect(groupLine(app, "retro-1")!.querySelector("svg")).not.toBeNull();
+  // The group is the card's last line, below the title and metadata.
+  expect(card.querySelector(":scope > div:last-child > :last-child")).toBe(
+    groupLine(app, "retro-1"),
+  );
+  expect(groupLine(app, "retro-2")!.textContent).toBe("Retro");
+  expect(groupLine(app, "retro-3")).toBeNull();
+  expect(groupLine(app, "retro-4")).toBeNull();
+});
+
+it("heads Most recent with its count and a plus that starts a session in no group", async () => {
+  using _sort = sortStorage();
+  using _env = installFakeEnvironment(retroThreads(), {
+    acceptCommands: true,
+    providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+  });
+  const { router, app } = await mountAt(`/${ENVIRONMENT_ID}/retro-1`);
+  await using _app = app;
+  const newInNoGroup = page.getByRole("button", { name: "New chat with no group" });
+  expect(newInNoGroup.elements()).toHaveLength(0);
+  await sortByMostRecent();
+  await expect.element(newInNoGroup).toBeVisible();
+  const header = newInNoGroup.element().closest("li")!;
+  expect(header.textContent).toBe("Most recent4");
+  await userEvent.click(newInNoGroup);
+  expect(
+    page
+      .getByRole("menuitem")
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(["Claude session", "Codex session"]);
+  await userEvent.click(page.getByRole("menuitem", { name: "Codex session" }));
+  await vi.waitFor(() => expect(path(router)).toMatch(/^\/draft\//));
+  await vi.waitFor(() => expect(draftProvider(router)).toBe("codex"));
+  expect(getClientSettings().sidebarChatGroups).toEqual([
+    {
+      id: "retro",
+      name: "Retro",
+      collapsed: false,
+      threadKeys: ["retro-1", "retro-2", "retro-3", "retro-4"].map(keyOf),
+    },
+  ]);
+});
+
 it("comes back in by-group order when the saved sort is invalid", async () => {
   using _sort = sortStorage();
   localStorage.setItem(SORT_KEY, '"sideways"');
