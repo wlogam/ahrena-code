@@ -160,7 +160,6 @@ import {
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
-import { useClientSettings } from "../../hooks/useSettings";
 import { useVoiceRecordingInto } from "../../speech/voiceInputSession";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
@@ -659,6 +658,8 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 };
 
 type SidebarThreadRowProps = {
+  /** The Finish and send setting, read once by the list rather than by every row. */
+  recordingMarkEnabled?: boolean;
   organizationStatus?: boolean;
   /** Under Most recent, the card's group, shown on its own last line. */
   groupLabel?: string | null;
@@ -831,8 +832,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   } = props;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
-  const recordingMarkEnabled = useClientSettings((settings) => settings.voiceFinishAndSendEnabled);
-  const dictating = useVoiceRecordingInto(recordingMarkEnabled ? threadKey : null);
+  const dictating = useVoiceRecordingInto(props.recordingMarkEnabled ? threadKey : null);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,

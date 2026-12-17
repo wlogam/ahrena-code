@@ -1135,6 +1135,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const pinnedGroupIds = useClientSettings((settings) => settings.sidebarPinnedGroupIds);
   const [chatStatusFilter, setChatStatusFilter] = useState<ChatStatusFilter>("all");
   const groupTabsEnabled = useClientSettings((settings) => settings.groupTabsEnabled);
+  const voiceFinishAndSendEnabled = useClientSettings(
+    (settings) => settings.voiceFinishAndSendEnabled,
+  );
   const settledUnderMore = groupTabsEnabled && chatGroupsEnabled;
   const [chatSort, setChatSort] = useLocalStorage<ChatListSort, ChatListSort>(
     CHAT_SORT_KEY,
@@ -4091,6 +4094,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             variant={rowVariant}
                             organizationStatus={chatGroupsEnabled}
                             groupLabel={groupLabelByKey?.get(threadKey) ?? null}
+                            recordingMarkEnabled={voiceFinishAndSendEnabled}
                             translucentWhileHeld={groupTabsEnabled && chatGroupsEnabled}
                             search={
                               isSearchingThreads

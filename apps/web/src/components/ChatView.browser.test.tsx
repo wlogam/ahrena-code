@@ -127,6 +127,18 @@ vi.mock(import("~/lib/imageCompression"), async (original) => {
   };
 });
 
+// Lets a test take the operate scope away at one moment, so a live composer declines to send.
+const operateScope = { denied: false };
+
+vi.mock(import("~/state/session"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    readEnvironmentScope: (...args) =>
+      operateScope.denied ? false : actual.readEnvironmentScope(...args),
+  };
+});
+
 vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   ...(await original()),
   trackRpcRequestSent: () => {},
@@ -949,6 +961,45 @@ it("sends dictated text to the thread it was recorded in, as that thread stands 
   // The run that was live when dictation started has finished by now, so this is a plain turn.
   expect(sent).toMatchObject({ dispatchMode: { type: "start_immediately" } });
   expect(sent).not.toHaveProperty("deliveryIntent", "steer");
+});
+
+it("reports a send the recorded thread's composer declines while Settings hides it, and sends nothing", async () => {
+  using _environment = installFakeEnvironment(
+    [threadWithHistory("first", 1), threadWithHistory("second", 1)],
+    { acceptCommands: true, providers: [CODEX_PROVIDER] },
+  );
+  using _scope = {
+    [Symbol.dispose]: () => {
+      operateScope.denied = false;
+    },
+  };
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    voiceFinishAndSendEnabled: true,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  chooseAudioDestination({ kind: "device" });
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/first`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText("Answer 0 for first.")).toBeVisible();
+
+  await userEvent.click(page.getByRole("button", { name: "Start voice input" }));
+  await expect.element(page.getByRole("button", { name: "Finish voice input" })).toBeVisible();
+  // Settings keeps the thread, and its composer, mounted out of sight under the modal.
+  await router.navigate({ to: "/settings/chat" });
+  await expect.element(page.getByRole("button", { name: "Finish and send" })).toBeVisible();
+  operateScope.denied = true;
+  // Without the app's CSS the modal's pill is not fixed in view, so it is clicked where it lies.
+  page
+    .getByRole("button", { name: "Finish and send" })
+    .element()
+    .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+  await expect.element(page.getByText("Could not send the message")).toBeVisible();
+  expect(dispatchedCommands()).not.toContainEqual(
+    expect.objectContaining({ type: "message.dispatch", threadId: "first" }),
+  );
 });
 
 it("keeps the floating pill and the sidebar row as before while Finish and send from anywhere is off", async () => {
