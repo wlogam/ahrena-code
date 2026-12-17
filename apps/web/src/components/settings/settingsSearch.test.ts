@@ -102,6 +102,25 @@ describe("searchSettings", () => {
     }
   });
 
+  it("lists the group tab jumps in search only while group tabs are on", () => {
+    for (const groupTabsEnabled of [false, true]) {
+      const ids = searchSettings(
+        "mod+1",
+        filterAvailableSettingsSearchItems({
+          hasCloudPublicConfig: false,
+          hasEnvironment: true,
+          hasProviderSettingsEnvironment: true,
+          canManageLocalBackend: false,
+          isWslSettingsRowVisible: false,
+          hasThreadAutoSettlement: false,
+          groupTabsEnabled,
+        }),
+      ).map((item) => item.id);
+      expect(ids).toContain("keybinding-thread.jump.1");
+      expect(ids.includes("keybinding-groupTab.jump.1")).toBe(groupTabsEnabled);
+    }
+  });
+
   it("matches query words across fields and ranks the strongest result first", () => {
     expect(searchSettings("pairing remote", ITEMS).map((item) => item.id)).toEqual([
       "network-access",
