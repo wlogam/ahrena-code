@@ -186,6 +186,16 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen" },
 ];
 
+const OPT_IN_DEFAULT_COMMANDS: ReadonlySet<string> = new Set(GROUP_TAB_JUMP_KEYBINDING_COMMANDS);
+
+/**
+ * The defaults the server writes into keybindings.json. Opt-in features' rules (group tab jumps)
+ * still resolve at runtime through `mergeWithDefaultKeybindings`, but are never seeded into the
+ * file, so it stays the same while the feature is off.
+ */
+export const PERSISTED_DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> =
+  DEFAULT_KEYBINDINGS.filter((rule) => !OPT_IN_DEFAULT_COMMANDS.has(rule.command));
+
 function normalizeKeyToken(token: string): string {
   if (token === "space") return " ";
   if (token === "esc") return "escape";
