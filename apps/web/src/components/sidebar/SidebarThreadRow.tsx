@@ -52,6 +52,7 @@ import {
   CircleCheckIcon,
   ClockIcon,
   FolderGit2Icon,
+  FolderIcon,
   GitBranchIcon,
   MicIcon,
   PinIcon,
@@ -558,13 +559,15 @@ export function sidebarCardHeightRem(input: {
   bottomFolds: boolean;
   titleLine: Exclude<SidebarRowLine, "hidden">;
   reservesWrappedTitle: boolean;
+  groupLine?: boolean;
 }): number {
   return (
     (16 +
       20 +
       (input.middleFolds ? 0 : 24) +
       (input.bottomFolds ? 0 : input.titleLine === "bottom" ? 22 : 18) +
-      (input.reservesWrappedTitle ? 20 : 0)) /
+      (input.reservesWrappedTitle ? 20 : 0) +
+      (input.groupLine ? 18 : 0)) /
     16
   );
 }
@@ -657,6 +660,7 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 
 type SidebarThreadRowProps = {
   organizationStatus?: boolean;
+  /** Under Most recent, the card's group, shown on its own last line. */
   groupLabel?: string | null;
   /** A held card shows the origin mark beneath it, so it turns translucent. */
   translucentWhileHeld?: boolean;
@@ -1696,6 +1700,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     bottomFolds,
     titleLine,
     reservesWrappedTitle: titleWraps && !titleGrows,
+    groupLine: Boolean(props.groupLabel),
   })}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
@@ -2010,14 +2015,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         {props.organizationStatus ? (
           <div className="flex items-center justify-between gap-2 px-(--sidebar-row-content-inset) pt-2">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <ThreadCoordinator thread={thread} />
-              {props.groupLabel ? (
-                <span className="truncate rounded-full border border-border px-1.5 text-2xs text-muted-foreground">
-                  {props.groupLabel}
-                </span>
-              ) : null}
-            </span>
+            <ThreadCoordinator thread={thread} />
             <span className="flex shrink-0 flex-col items-end gap-0.5">
               <ChatStateIndicator status={chatStatus(thread, organizationNow)} />
               {props.snoozeWakeLabelText ? (
@@ -2199,6 +2197,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             </div>
           )}
           {metaLine}
+          {props.groupLabel ? (
+            <div
+              data-testid="sidebar-row-group"
+              className="mt-0.5 flex h-4 min-w-0 items-center gap-1 text-2xs text-muted-foreground"
+            >
+              <FolderIcon aria-hidden className="size-3 shrink-0" />
+              <span className="truncate">{props.groupLabel}</span>
+            </div>
+          ) : null}
         </div>
       </ThreadHoverCardTrigger>
     </li>

@@ -40,6 +40,7 @@ import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
   DEFAULT_KEYBINDINGS,
+  PERSISTED_DEFAULT_KEYBINDINGS,
   mergeWithDefaultKeybindings,
   compileResolvedKeybindingRule,
   compileResolvedKeybindingsConfig,
@@ -486,7 +487,7 @@ const make = Effect.gen(function* () {
       );
       const configExists = yield* readConfigExists;
       if (!configExists) {
-        yield* writeConfigAtomically(DEFAULT_KEYBINDINGS);
+        yield* writeConfigAtomically(PERSISTED_DEFAULT_KEYBINDINGS);
         if (pendingLateDefaults.length > 0) {
           yield* recordAppliedMigrations([
             ...appliedMigrationIds,
@@ -518,7 +519,7 @@ const make = Effect.gen(function* () {
         key: string;
         when: string | null;
       }> = [];
-      for (const defaultRule of DEFAULT_KEYBINDINGS) {
+      for (const defaultRule of PERSISTED_DEFAULT_KEYBINDINGS) {
         if (existingCommands.has(defaultRule.command)) {
           continue;
         }
@@ -559,7 +560,7 @@ const make = Effect.gen(function* () {
         });
       }
       if (missingDefaults.length > 0) {
-        const matchingDefaults = Array.filterMap(DEFAULT_KEYBINDINGS, (defaultRule) =>
+        const matchingDefaults = Array.filterMap(PERSISTED_DEFAULT_KEYBINDINGS, (defaultRule) =>
           customConfig.some((entry) => isSameKeybindingRule(entry, defaultRule))
             ? Result.succeed(defaultRule.command)
             : Result.failVoid,

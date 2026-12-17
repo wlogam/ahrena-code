@@ -12,6 +12,7 @@ import {
   ClassicChatStatusTabs,
   NewChatGroupButton,
   ChatGroupHeader,
+  RecentChatsHeader,
   SettledFolderHeader,
 } from "./sidebar/ChatGroupControls";
 import { foldersOf, type GroupTabsFolder } from "../groupTabs";
@@ -173,7 +174,7 @@ import {
 } from "../hooks/useThreadActions";
 import { canOpenThreadInNewTab, runChatGroupAction } from "../hooks/useThreadActionMenu";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
-import { resolveNewSessionModelSelection } from "../hooks/useNewSession";
+import { resolveNewSessionModelSelection, type NewSessionProvider } from "../hooks/useNewSession";
 import { useChosenProjectScope } from "../hooks/useChosenProjectScope";
 import { startNewChat } from "../lib/startNewChat";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
@@ -1730,6 +1731,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     );
     if (folder) openLatestChat([...folder.threads, ...folder.hiddenThreads]);
   };
+  const newChatProjects = projects
+    .filter((project) => !project.archivedAt)
+    .map((project) => ({
+      ref: scopeProjectRef(project.environmentId, project.id),
+      label: project.title,
+    }));
+  // Opens a new chat in the project, with the agent picked from a group's or the list's plus menu.
+  const startChatWithKind = (project: ScopedProjectRef, kind?: NewSessionProvider) =>
+    handleNewThread(project).then((opened) => {
+      if (!opened) return opened;
+      const selection = kind
+        ? resolveNewSessionModelSelection(kind, project.environmentId, project.projectId)
+        : null;
+      if (selection) {
+        useComposerDraftStore
+          .getState()
+          .setModelSelection(opened.draftId, selection, { explicit: true });
+      }
+      return opened;
+    });
   const groupLabelByKey =
     groupTabsEnabled && chatGroupsEnabled && chatSort === "recent" && !isSearchingThreads
       ? new Map(chatGroups.flatMap((group) => group.threadKeys.map((key) => [key, group.name])))
@@ -4218,6 +4239,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         const settledFolder = entry.group.id.startsWith(
                           SETTLED_FOLDER_GROUP_PREFIX,
                         );
+                        if (sortedAsOneList && chatStatusFilter !== "settled")
+                          items.push(
+                            <RecentChatsHeader
+                              key={`chat-group:${entry.group.id}`}
+                              count={entry.members.length}
+                              projects={newChatProjects}
+                              onNewThread={(project, kind) => {
+                                void startChatWithKind(project, kind);
+                              }}
+                            />,
+                          );
                         if (settledFolder)
                           items.push(
                             <SettledFolderHeader
@@ -4238,29 +4270,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               {...(groupTabsEnabled
                                 ? { onOpenLatest: () => openLatestChat(entry.members) }
                                 : {})}
-                              projects={projects
-                                .filter((project) => !project.archivedAt)
-                                .map((project) => ({
-                                  ref: scopeProjectRef(project.environmentId, project.id),
-                                  label: project.title,
-                                }))}
+                              projects={newChatProjects}
                               onNewThread={(project, kind) => {
-                                void handleNewThread(project).then((opened) => {
+                                void startChatWithKind(project, kind).then((opened) => {
                                   if (!opened) return;
-                                  const selection = kind
-                                    ? resolveNewSessionModelSelection(
-                                        kind,
-                                        project.environmentId,
-                                        project.projectId,
-                                      )
-                                    : null;
-                                  if (selection) {
-                                    useComposerDraftStore
-                                      .getState()
-                                      .setModelSelection(opened.draftId, selection, {
-                                        explicit: true,
-                                      });
-                                  }
                                   return persistClientSettingsUpdate((current) => ({
                                     ...current,
                                     sidebarChatGroups: moveChatsToGroup(

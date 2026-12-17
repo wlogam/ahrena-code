@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   DEFAULT_KEYBINDINGS,
+  PERSISTED_DEFAULT_KEYBINDINGS,
   DEFAULT_RESOLVED_KEYBINDINGS,
   KEYBINDINGS_DEFAULTS_DIGEST,
   compileResolvedKeybindingsConfig,
@@ -404,5 +405,14 @@ describe("group tab jump defaults", () => {
     expect(threadJumps.map((rule) => rule.key)).toEqual(
       [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `mod+${n}`),
     );
+  });
+});
+
+describe("persisted default keybindings", () => {
+  it("are the defaults without the opt-in group tab jumps, in the same order", () => {
+    expect(PERSISTED_DEFAULT_KEYBINDINGS).toEqual(
+      DEFAULT_KEYBINDINGS.filter((rule) => !rule.command.startsWith("groupTab.jump.")),
+    );
+    expect(DEFAULT_KEYBINDINGS.length - PERSISTED_DEFAULT_KEYBINDINGS.length).toBe(9);
   });
 });
