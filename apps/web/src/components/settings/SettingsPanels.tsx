@@ -560,6 +560,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.groupTabsEnabled !== DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled
       ? [gt`Group tabs`]
       : []),
+    ...(settings.voiceFinishAndSendEnabled !== DEFAULT_UNIFIED_SETTINGS.voiceFinishAndSendEnabled
+      ? [gt`Finish and send from anywhere`]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-settle inactive threads`]
       : []),
@@ -758,6 +761,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       groupTabsEnabled: DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled,
+      voiceFinishAndSendEnabled: DEFAULT_UNIFIED_SETTINGS.voiceFinishAndSendEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,

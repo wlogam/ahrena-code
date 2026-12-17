@@ -913,6 +913,7 @@ it("sends dictated text to the thread it was recorded in, as that thread stands 
   });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    voiceFinishAndSendEnabled: true,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   chooseAudioDestination({ kind: "device" });
@@ -935,6 +936,8 @@ it("sends dictated text to the thread it was recorded in, as that thread stands 
     to: "/$environmentId/$threadId",
     params: { environmentId: ENVIRONMENT_ID, threadId: "second" },
   });
+  const firstRow = document.querySelector(`[data-sidebar-row="${ENVIRONMENT_ID}:first"]`);
+  expect(firstRow?.closest("li")?.textContent).toContain("Recording");
   await userEvent.click(page.getByRole("button", { name: "Finish and send" }));
 
   await vi.waitFor(() =>
@@ -946,4 +949,35 @@ it("sends dictated text to the thread it was recorded in, as that thread stands 
   // The run that was live when dictation started has finished by now, so this is a plain turn.
   expect(sent).toMatchObject({ dispatchMode: { type: "start_immediately" } });
   expect(sent).not.toHaveProperty("deliveryIntent", "steer");
+});
+
+it("keeps the floating pill and the sidebar row as before while Finish and send from anywhere is off", async () => {
+  using _environment = installFakeEnvironment(
+    [threadWithHistory("first", 1), threadWithHistory("second", 1)],
+    { acceptCommands: true, providers: [CODEX_PROVIDER] },
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  chooseAudioDestination({ kind: "device" });
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/first`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText("Answer 0 for first.")).toBeVisible();
+
+  await userEvent.click(page.getByRole("button", { name: "Start voice input" }));
+  await expect.element(page.getByRole("button", { name: "Finish voice input" })).toBeVisible();
+  await router.navigate({
+    to: "/$environmentId/$threadId",
+    params: { environmentId: ENVIRONMENT_ID, threadId: "second" },
+  });
+  await expect.element(page.getByRole("button", { name: "Finish voice input" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Finish and send" }))
+    .not.toBeInTheDocument();
+  const firstRow = document.querySelector(`[data-sidebar-row="${ENVIRONMENT_ID}:first"]`);
+  expect(firstRow).not.toBeNull();
+  expect(firstRow?.closest("li")?.textContent).not.toContain("Recording");
+  await userEvent.click(page.getByRole("button", { name: "Cancel voice input" }));
 });

@@ -6,6 +6,7 @@ import {
   useVoiceInputSessionSnapshot,
   useVoiceOwnerPresented,
 } from "../../speech/voiceInputSession";
+import { useClientSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
 import { ComposerSpeechRecordingPill } from "./ComposerSpeechButton";
 
@@ -22,6 +23,7 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
     hidden || presented ? null : session,
     target?.ownerKey ?? null,
   );
+  const finishAndSendEnabled = useClientSettings((settings) => settings.voiceFinishAndSendEnabled);
   if (hidden || !session || !target || state.phase === "idle" || presented) return null;
 
   return (
@@ -46,7 +48,9 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
           onStop={() => void session.stop()}
           onCancel={() => session.cancel()}
           onSkipPostProcessing={() => session.skipPostProcessing()}
-          onFinishAndSend={target.submit ? () => void session.finishAndSend() : undefined}
+          onFinishAndSend={
+            finishAndSendEnabled && target.submit ? () => void session.finishAndSend() : undefined
+          }
         />
       </div>
     </div>

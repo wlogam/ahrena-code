@@ -665,6 +665,7 @@ function RecordingMarks() {
     <>
       <output data-testid="mark-a">{String(useVoiceRecordingInto("thread-a"))}</output>
       <output data-testid="mark-b">{String(useVoiceRecordingInto("thread-b"))}</output>
+      <output data-testid="mark-none">{String(useVoiceRecordingInto(null))}</output>
     </>
   );
 }
@@ -684,12 +685,14 @@ it("reports a recording only to the draft it records into, until it ends", async
   expect(marks()).toEqual(["false", "false"]);
   await act(() => mocks.voice.start());
   expect(marks()).toEqual(["true", "false"]);
+  expect(screen.getByTestId("mark-none").element().textContent).toBe("false");
   await act(() => mocks.voice.stop());
   await vi.waitFor(() => expect(marks()).toEqual(["false", "false"]));
 });
 
-async function recordIntoOffscreenThread() {
+async function recordIntoOffscreenThread(finishAndSendEnabled = true) {
   setup({ destination: "env-a" });
+  mocks.settings = { voiceFinishAndSendEnabled: finishAndSendEnabled };
   mocks.storedDraft = "Earlier text";
   const view = (ownerKey: string) => (
     <>
@@ -710,6 +713,14 @@ it("sends the dictated text through the origin thread's own send once the transc
     expect(mocks.submit).toHaveBeenCalledExactlyOnceWith("Earlier text dictated"),
   );
   expect(mocks.storedDraft).toBe("Earlier text dictated");
+});
+
+it("offers only Finish on the floating pill while Finish and send from anywhere is off", async () => {
+  await using _screen = await recordIntoOffscreenThread(false);
+  await expect.element(page.getByRole("button", { name: "Finish voice input" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Finish and send" }))
+    .not.toBeInTheDocument();
 });
 
 it("sends nothing when no speech was transcribed", async () => {

@@ -568,7 +568,11 @@ function subscribeSessionStates(listener: () => void): () => void {
   };
 }
 
-/** True while a recording runs into this draft. Level and preview changes never reach it. */
-export function useVoiceRecordingInto(ownerKey: string): boolean {
-  return useSyncExternalStore(subscribeSessionStates, () => isRecordingInto(ownerKey));
+const subscribeNothing = () => () => {};
+
+/** True while a recording runs into this draft; a null key watches nothing. Level and preview changes never reach it. */
+export function useVoiceRecordingInto(ownerKey: string | null): boolean {
+  return useSyncExternalStore(ownerKey === null ? subscribeNothing : subscribeSessionStates, () =>
+    ownerKey === null ? false : isRecordingInto(ownerKey),
+  );
 }

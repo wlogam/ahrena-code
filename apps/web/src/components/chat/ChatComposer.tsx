@@ -298,6 +298,7 @@ import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { Kbd } from "../ui/kbd";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
@@ -2110,6 +2111,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
   const dictationSendRef = useRef<DictationSend | null>(null);
+  const finishAndSendEnabled = useClientSettings((settings) => settings.voiceFinishAndSendEnabled);
   const startKey = attachmentTargetKey;
   const speechInput = useEnvironmentSpeechInput({
     environmentId,
@@ -4132,7 +4134,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- re-captures the recording draft's send each commit while it records, because the cleanup only sees the newer render once another thread is shown
   useLayoutEffect(() => {
-    if (!voiceInputActive || questionAttachmentTarget !== null) return;
+    if (!finishAndSendEnabled || !voiceInputActive || questionAttachmentTarget !== null) return;
     const frozen = captureDictationSubmission();
     return () => {
       dictationSendRef.current = frozen;
