@@ -1,6 +1,7 @@
 import "../index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { isMacPlatform } from "@t3tools/shared/keybindings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
 import { type Locator, page, userEvent } from "vite-plus/test/browser";
@@ -161,16 +162,18 @@ it("shows the group's strip, switches, jumps by number, and settles from the tab
   await userEvent.keyboard("{Shift>}{F6}{/Shift}");
   await expect.element(strip.getByRole("tab", { name: "Cronograma web" })).toHaveFocus();
 
-  await userEvent.keyboard("{Meta>}3{/Meta}");
+  const mod = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+  const pressMod = (digit: number) => userEvent.keyboard(`{${mod}>}${digit}{/${mod}}`);
+  await pressMod(3);
   await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-3`));
   const visited: string[] = [];
   const stop = router.subscribe("onResolved", () => visited.push(pathname()));
-  await userEvent.keyboard("{Meta>}5{/Meta}");
-  await userEvent.keyboard("{Meta>}9{/Meta}");
+  await pressMod(5);
+  await pressMod(9);
   await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-4`));
   await vi.waitFor(() => expect(visited).toEqual([`/${ENVIRONMENT_ID}/retro-4`]));
   stop();
-  await userEvent.keyboard("{Meta>}3{/Meta}");
+  await pressMod(3);
   await vi.waitFor(() => expect(pathname()).toBe(`/${ENVIRONMENT_ID}/retro-3`));
 
   await userEvent.click(strip.getByRole("button", { name: "Settle chat: Kick-off notas" }));
