@@ -181,16 +181,15 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+s", command: "thread.settle", when: "!terminalFocus" },
   { key: "mod+shift+p", command: "thread.pin", when: "!terminalFocus" },
   { key: "mod+z", command: "thread.undo", when: "!terminalFocus && !editableFocus" },
-  ...THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
-    key: `mod+${index + 1}`,
-    command,
-    when: "!modelPickerOpen && isDesktop",
-  })),
-  ...GROUP_TAB_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
-    key: `mod+${index + 1}`,
-    command,
-    when: "groupTabsOpen && !terminalFocus && !previewFocus && !modelPickerOpen && isDesktop",
-  })),
+  // Interleaved so that merging a saved file, which holds only the thread jumps, restores this order.
+  ...THREAD_JUMP_KEYBINDING_COMMANDS.flatMap((command, index) => [
+    { key: `mod+${index + 1}`, command, when: "!modelPickerOpen && isDesktop" },
+    {
+      key: `mod+${index + 1}`,
+      command: GROUP_TAB_JUMP_KEYBINDING_COMMANDS[index]!,
+      when: "groupTabsOpen && !terminalFocus && !previewFocus && !modelPickerOpen && isDesktop",
+    },
+  ]),
   ...MODEL_PICKER_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
     key: `mod+${index + 1}`,
     command,
@@ -514,18 +513,24 @@ function sameWhenAst(
   }
 }
 
+function sameKeybindingShortcut(left: KeybindingShortcut, right: KeybindingShortcut): boolean {
+  return (
+    left.key === right.key &&
+    left.metaKey === right.metaKey &&
+    left.ctrlKey === right.ctrlKey &&
+    left.shiftKey === right.shiftKey &&
+    left.altKey === right.altKey &&
+    left.modKey === right.modKey
+  );
+}
+
 function sameResolvedKeybindingRule(
   left: ResolvedKeybindingRule,
   right: ResolvedKeybindingRule,
 ): boolean {
   return (
     left.command === right.command &&
-    left.shortcut.key === right.shortcut.key &&
-    left.shortcut.metaKey === right.shortcut.metaKey &&
-    left.shortcut.ctrlKey === right.shortcut.ctrlKey &&
-    left.shortcut.shiftKey === right.shortcut.shiftKey &&
-    left.shortcut.altKey === right.shortcut.altKey &&
-    left.shortcut.modKey === right.shortcut.modKey &&
+    sameKeybindingShortcut(left.shortcut, right.shortcut) &&
     sameWhenAst(left.whenAst, right.whenAst)
   );
 }
@@ -603,6 +608,13 @@ const DEFAULT_KEYBINDINGS_BY_COMMAND: ReadonlyMap<
   ReadonlyArray<ResolvedKeybindingRule>
 > = groupByCommand(DEFAULT_RESOLVED_KEYBINDINGS);
 
+const THREAD_JUMP_BY_GROUP_TAB_JUMP: ReadonlyMap<string, string> = new Map(
+  GROUP_TAB_JUMP_KEYBINDING_COMMANDS.map((command, index) => [
+    command,
+    THREAD_JUMP_KEYBINDING_COMMANDS[index]!,
+  ]),
+);
+
 export function mergeWithDefaultKeybindings(
   custom: ResolvedKeybindingsConfig,
 ): ResolvedKeybindingsConfig {
@@ -614,13 +626,40 @@ export function mergeWithDefaultKeybindings(
   const retainedDefaults = DEFAULT_RESOLVED_KEYBINDINGS.filter(
     (binding) => !overriddenCommands.has(binding.command),
   );
-  const merged = [...retainedDefaults, ...custom];
+  // A group tab jump goes right after the saved thread jump on its key, or last match would hide it.
+  const leading: Array<ResolvedKeybindingRule> = [];
+  const following = new Map<number, ResolvedKeybindingRule>();
+  for (const binding of retainedDefaults) {
+    const threadJump = THREAD_JUMP_BY_GROUP_TAB_JUMP.get(binding.command);
+    const index = threadJump
+      ? custom.findLastIndex(
+          (rule) =>
+            rule.command === threadJump && sameKeybindingShortcut(rule.shortcut, binding.shortcut),
+        )
+      : -1;
+    if (index === -1) leading.push(binding);
+    else following.set(index, binding);
+  }
+  const merged = [
+    ...leading,
+    ...custom.flatMap((binding, index) => {
+      const follower = following.get(index);
+      return follower ? [binding, follower] : [binding];
+    }),
+  ];
 
   if (merged.length <= MAX_KEYBINDINGS_COUNT) {
     return merged;
   }
 
-  return merged.slice(-MAX_KEYBINDINGS_COUNT);
+  // Inherited defaults go first, wherever they sit, then the oldest user rules.
+  const inherited = new Set(retainedDefaults);
+  const dropped = new Set(
+    merged
+      .filter((binding) => inherited.has(binding))
+      .slice(0, merged.length - MAX_KEYBINDINGS_COUNT),
+  );
+  return merged.filter((binding) => !dropped.has(binding)).slice(-MAX_KEYBINDINGS_COUNT);
 }
 
 /**

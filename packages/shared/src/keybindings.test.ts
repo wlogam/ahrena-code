@@ -398,6 +398,53 @@ describe("group tab jump defaults", () => {
     expect(commands.indexOf("groupTab.jump.1")).toBeGreaterThan(commands.indexOf("thread.jump.1"));
   });
 
+  it("merges a freshly seeded file to exactly the defaults and sends no overrides", () => {
+    const merged = mergeWithDefaultKeybindings(
+      compileResolvedKeybindingsConfig(PERSISTED_DEFAULT_KEYBINDINGS),
+    );
+    expect(merged).toEqual(DEFAULT_RESOLVED_KEYBINDINGS);
+    expect(extractKeybindingOverrides(merged)).toEqual([]);
+  });
+
+  it.each<[string, KeybindingRule[], string[]]>([
+    [
+      "takes the key from a saved thread jump with the older when",
+      [{ key: "mod+3", command: "thread.jump.3", when: "isDesktop" }],
+      ["thread.jump.3", "groupTab.jump.3"],
+    ],
+    [
+      "takes the key from a saved thread jump with no when",
+      [{ key: "mod+3", command: "thread.jump.3" }],
+      ["thread.jump.3", "groupTab.jump.3"],
+    ],
+    [
+      "yields to a later user rule on the same key",
+      [
+        { key: "mod+3", command: "thread.jump.3", when: "isDesktop" },
+        { key: "mod+3", command: "script.build.run" },
+      ],
+      ["thread.jump.3", "groupTab.jump.3", "script.build.run"],
+    ],
+  ])("%s", (_name, saved, commands) => {
+    const merged = mergeWithDefaultKeybindings(compileResolvedKeybindingsConfig(saved));
+    expect(
+      merged.map((rule) => rule.command).filter((command) => commands.includes(command)),
+    ).toEqual(commands);
+    expect(mergeWithDefaultKeybindings(extractKeybindingOverrides(merged))).toEqual(merged);
+  });
+
+  it("is dropped before any user rule when the list is at the maximum", () => {
+    const saved = compileResolvedKeybindingsConfig([
+      { key: "mod+alt+f1", command: "script.first.run" },
+      { key: "mod+3", command: "thread.jump.3" },
+      ...Array.from({ length: MAX_KEYBINDINGS_COUNT - 2 }, (_, index) => ({
+        key: "mod+alt+f2",
+        command: `script.filler-${index}.run` as const,
+      })),
+    ]);
+    expect(mergeWithDefaultKeybindings(saved)).toEqual(saved);
+  });
+
   it("keeps the thread jump defaults on the same keys", () => {
     const threadJumps = DEFAULT_KEYBINDINGS.filter((rule) =>
       rule.command.startsWith("thread.jump."),
