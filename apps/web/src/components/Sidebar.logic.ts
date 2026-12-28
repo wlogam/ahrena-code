@@ -57,6 +57,7 @@ import { isElectron } from "../env";
 import { shouldShowThreadJumpHintsForModifiers } from "../keybindings";
 import { isTerminalFocused, subscribeToTerminalFocusChanges } from "../lib/terminalFocus";
 import { isPreviewFocused } from "../lib/previewFocus";
+import { isGroupTabsOpen, subscribeToGroupTabsVisibility } from "../groupTabsVisibility";
 import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPickerVisibility";
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -919,6 +920,7 @@ export function threadShortcutContext(routeThreadRef: ScopedThreadRef | null) {
       "preview",
     rightPanelOpen: isRightPanelOpen(routeThreadRef),
     modelPickerOpen: isModelPickerOpen(),
+    groupTabsOpen: isGroupTabsOpen(),
     isWeb: !isElectron,
     isDesktop: isElectron,
   };
@@ -976,6 +978,7 @@ function subscribeToThreadJumpHintInputs(listener: () => void): () => void {
   const unsubscribeRightPanels = useRightPanelStore.subscribe(listener);
   const unsubscribeModelPicker = subscribeToModelPickerVisibility(listener);
   const unsubscribeSwitcher = subscribeToRecentThreadSwitcherOpen(listener);
+  const unsubscribeGroupTabs = subscribeToGroupTabsVisibility(listener);
   return () => {
     unsubscribeHold();
     unsubscribeModifiers();
@@ -984,6 +987,7 @@ function subscribeToThreadJumpHintInputs(listener: () => void): () => void {
     unsubscribeRightPanels();
     unsubscribeModelPicker();
     unsubscribeSwitcher();
+    unsubscribeGroupTabs();
   };
 }
 

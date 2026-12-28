@@ -25280,5 +25280,99 @@
   "4ad03c9432bfc532": "Subagentes sob as threads",
   "79f74730c0b17def": "Redefinir subagentes sob as threads para o padrão",
   "a02df8bc336ce426": "Lista os subagentes de uma thread abaixo do card dela na barra lateral.",
-  "7c8d6c0794053489": "subagentes filhos delegados árvore aninhadas threads barra lateral card"
+  "7c8d6c0794053489": "subagentes filhos delegados árvore aninhadas threads barra lateral card",
+  "2f9f7ad215e38cfe": ["Descartar rascunho: ", ["title"]],
+  "dec9d2595db83eaf": ["Encerrar chat: ", ["title"]],
+  "86ef51d306bffae7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sessão a mais"],
+        "other": [["count"], " sessões a mais"]
+      }
+    ]
+  ],
+  "3f812777d44eab5e": ["Desfazer encerramento do chat: ", ["title"]],
+  "c0fdec02e3c4dd8b": "Desfazer encerramento",
+  "8da2cb2319c96a81": "Descartar",
+  "3bab8cca7f5d8f73": "Encerrar",
+  "d1fd8d94bcd1e5e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["group"], " · ", ["count"], " sessão"],
+        "other": [["group"], " · ", ["count"], " sessões"]
+      }
+    ]
+  ],
+  "be0fe248b7107c31": "Mover para outro grupo",
+  "d33a3b95757a22ca": "Sessões do grupo",
+  "3006ef2318ff4ab1": ["Sessões do grupo ", ["group"]],
+  "455a2f9c01261a0f": "Sessão Claude",
+  "88b379a35ad4bfe1": "Sessão Codex",
+  "ce0a98405ea7988c": [
+    "Encerramento desfeito em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "2d2fc96a51cba60b": [
+    "Encerramento refeito em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "79af6bf3a4ff1279": "Claude não instalado",
+  "0f461e78ff95da4f": "Claude indisponível",
+  "56966533b704eff2": "Codex não instalado",
+  "b36c98e90f6a99e9": "Codex indisponível",
+  "370eb422a810aa78": "Falha ao refazer o encerramento",
+  "d9829ff416cd9e16": "Não foi possível enviar a mensagem",
+  "1e20a9e412c34905": "O texto ditado continua no rascunho.",
+  "909a4325ee05fb85": ["Encerrada \"", ["title"], "\""],
+  "48d13bc9ce37be5e": "Ações da thread",
+  "203cc24b4c3a6a01": "Concluir e enviar",
+  "3fbfdc98bcf7e351": "Renomear chat",
+  "91476e5113922511": "Título do chat",
+  "89ac65c909b3e7e4": ["Aba do grupo: ir para: ", ["n"]],
+  "95b07cec8e6afea1": "Abas de grupo",
+  "e2dee4908dec989e": "Concluir e enviar de qualquer lugar",
+  "086f82a8eddde4f1": "Redefinir abas de grupo para o padrão",
+  "742ded3c1479ddd9": "Mostra o grupo do chat aberto como abas no cabeçalho do chat, com mod+1 a mod+9 para alternar. A barra lateral ganha um menu de nova sessão por grupo, ordenação, arrastar cartões e Concluídas em Mais.",
+  "ddc2fa882cc17b4a": "Redefinir Concluir e enviar de qualquer lugar para o padrão",
+  "bc836942d7b82498": "Marca na barra lateral o chat em que você está ditando e adiciona Concluir e enviar à pílula flutuante de gravação, para a mensagem sair mesmo depois de você abrir outro chat.",
+  "3b075a85c1df8db6": "chat grupo abas cabeçalho faixa concluídas mais nova sessão mais arrastar cartões ordenar atalhos",
+  "ed9398c408e74777": "ditado voz gravação marca barra lateral flutuante concluir enviar outro chat",
+  "cff39bc1fb609322": "Ordenar",
+  "e3a2cab7d6be085f": "Por grupo",
+  "063078e9c84e928c": "Encerradas há pouco",
+  "b53fe751b5b26f97": "Mais recentes",
+  "f5aa32214c66553e": "Novo chat sem grupo",
+  "51132ea7f7d6b719": "Recolher grupo",
+  "2be364bec60ff861": "Expandir grupo",
+  "8826f152c05f3d42": "Expandir pasta",
+  "06df9d62810879ab": "Recolher pasta",
+  "84ffe4dbcacecbd1": "Gravando",
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Encerramento desfeito,",
+        "other": [["count"], " encerramentos desfeitos,"]
+      }
+    ]
+  ]
 }

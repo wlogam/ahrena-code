@@ -417,6 +417,13 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   const openTerminalIfClosed = () => {
     if (!terminalUiState.terminalOpen) setTerminalOpen(true);
   };
+  const openNewTerminalDrawer = () => {
+    openTerminalIfClosed();
+    createNewTerminal();
+  };
+  const openNewTerminalDrawerStable = useStableCallback(() => {
+    if (hasTerminalWriteAccess()) openNewTerminalDrawer();
+  });
   // A focused right-panel terminal takes the split/new/close chords; otherwise they act on the drawer.
   const shortcuts = {
     "terminal.toggle": () => {
@@ -459,8 +466,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     "terminal.new": ({ terminalFocusOwner }) => {
       if (!hasTerminalWriteAccess()) return false;
       if (terminalFocusOwner === "right-panel") return void addTerminalSurface();
-      openTerminalIfClosed();
-      createNewTerminal();
+      openNewTerminalDrawer();
     },
   } satisfies ChatShortcutCommands;
   return {
@@ -470,6 +476,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     addTerminalSurfaceStable,
     closePanelTerminalStable,
     createNewTerminalStable,
+    openNewTerminalDrawerStable,
     lastInvokedScriptByProjectId,
     requestClosePanelTerminalStable,
     requestCloseTerminalStable,

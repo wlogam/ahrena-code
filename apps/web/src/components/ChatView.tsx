@@ -2401,6 +2401,7 @@ export default function ChatView(props: ChatViewProps) {
     setTerminalOpenStable,
     splitPanelTerminalStable,
     splitPanelTerminalVerticalStable,
+    openNewTerminalDrawerStable,
     toggleTerminalVisibilityStable,
     shortcuts: terminalShortcuts,
   } = useChatTerminalActions({
@@ -4238,6 +4239,7 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              onNewTerminal={openNewTerminalDrawerStable}
             />
           </header>
         )}

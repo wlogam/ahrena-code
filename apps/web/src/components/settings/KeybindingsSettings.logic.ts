@@ -74,6 +74,10 @@ export interface KeybindingRow {
 export type WhenVariableOption = string;
 export type KeybindingCommandOption = KeybindingCommand;
 
+export function isGroupTabJumpCommand(command: string): boolean {
+  return command.startsWith("groupTab.jump.");
+}
+
 const CORE_WHEN_VARIABLES = [
   "terminalFocus",
   "terminalOpen",
@@ -669,6 +673,9 @@ export function commandLabel(
   const raw = String(command);
   if (raw.startsWith("thread.jump.")) {
     return resolve(msg`Thread: Jump: ${{ n: raw.slice("thread.jump.".length) }}`);
+  }
+  if (raw.startsWith("groupTab.jump.")) {
+    return resolve(msg`Group Tab: Jump: ${{ n: raw.slice("groupTab.jump.".length) }}`);
   }
   if (raw.startsWith("modelPicker.jump.")) {
     return resolve(msg`Model Picker: Jump: ${{ n: raw.slice("modelPicker.jump.".length) }}`);

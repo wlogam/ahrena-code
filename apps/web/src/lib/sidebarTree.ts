@@ -34,6 +34,13 @@ export function installSidebarTree(root: HTMLElement) {
       : null;
   };
 
+  const toggleRow = (row: HTMLElement) => {
+    const toggle = root.querySelector<HTMLElement>(
+      `[data-sidebar-toggle-for="${CSS.escape(row.dataset.sidebarRow ?? "")}"]`,
+    );
+    (toggle ?? row).click();
+  };
+
   const focusRow = (row: HTMLElement) => {
     // Revealing before focusing also materializes content-visibility:auto descendants.
     row.scrollIntoView({ block: "nearest" });
@@ -56,7 +63,6 @@ export function installSidebarTree(root: HTMLElement) {
       rows.find((row) => row.dataset.sidebarRow === focusedId) ??
       rows.find((row) => row.dataset.sidebarRow === focusedParent) ??
       rows[Math.min(Math.max(focusedIndex, 0), rows.length - 1)];
-    // A settled row moves to the bottom shelf; scrolling after it fights the route reveal.
     target?.focus({ preventScroll: true });
   };
 
@@ -123,14 +129,14 @@ export function installSidebarTree(root: HTMLElement) {
         target = rows.at(-1);
         break;
       case "ArrowRight":
-        if (row.getAttribute("aria-expanded") === "false") row.click();
+        if (row.getAttribute("aria-expanded") === "false") toggleRow(row);
         else
           target = rows.find(
             (candidate) => candidate.dataset.sidebarParent === row.dataset.sidebarRow,
           );
         break;
       case "ArrowLeft":
-        if (row.getAttribute("aria-expanded") === "true") row.click();
+        if (row.getAttribute("aria-expanded") === "true") toggleRow(row);
         else
           target = rows.find(
             (candidate) => candidate.dataset.sidebarRow === row.dataset.sidebarParent,

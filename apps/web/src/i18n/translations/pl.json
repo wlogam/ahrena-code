@@ -26980,5 +26980,99 @@
   "4ad03c9432bfc532": "Subagenty pod wątkami",
   "79f74730c0b17def": "Zresetuj subagenty pod wątkami do domyślnych",
   "a02df8bc336ce426": "Pokazuj subagenty wątku pod jego kartą w panelu bocznym.",
-  "7c8d6c0794053489": "subagenty podrzędne delegowane drzewo zagnieżdżone wątki panel boczny karta"
+  "7c8d6c0794053489": "subagenty podrzędne delegowane drzewo zagnieżdżone wątki panel boczny karta",
+  "2f9f7ad215e38cfe": ["Discard draft: ", ["title"]],
+  "dec9d2595db83eaf": ["Settle chat: ", ["title"]],
+  "86ef51d306bffae7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " more session"],
+        "other": [["count"], " more sessions"]
+      }
+    ]
+  ],
+  "3f812777d44eab5e": ["Unsettle chat: ", ["title"]],
+  "c0fdec02e3c4dd8b": "Unsettle",
+  "8da2cb2319c96a81": "Discard",
+  "3bab8cca7f5d8f73": "Settle",
+  "d1fd8d94bcd1e5e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["group"], " · ", ["count"], " session"],
+        "other": [["group"], " · ", ["count"], " sessions"]
+      }
+    ]
+  ],
+  "be0fe248b7107c31": "Move to another group",
+  "d33a3b95757a22ca": "Sesje grupy",
+  "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "455a2f9c01261a0f": "Sesja Claude",
+  "88b379a35ad4bfe1": "Sesja Codex",
+  "ce0a98405ea7988c": [
+    "Unsettled ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "2d2fc96a51cba60b": [
+    "Undid unsettle of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "79af6bf3a4ff1279": "Claude nie jest zainstalowany",
+  "0f461e78ff95da4f": "Claude niedostępny",
+  "56966533b704eff2": "Codex nie jest zainstalowany",
+  "b36c98e90f6a99e9": "Codex niedostępny",
+  "370eb422a810aa78": "Failed to undo unsettle",
+  "d9829ff416cd9e16": "Nie udało się wysłać wiadomości",
+  "1e20a9e412c34905": "Podyktowany tekst nadal jest w wersji roboczej.",
+  "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
+  "48d13bc9ce37be5e": "Akcje wątku",
+  "203cc24b4c3a6a01": "Zakończ i wyślij",
+  "3fbfdc98bcf7e351": "Rename chat",
+  "91476e5113922511": "Chat title",
+  "89ac65c909b3e7e4": ["Karta grupy: Przejdź do: ", ["n"]],
+  "95b07cec8e6afea1": "Karty grupy",
+  "e2dee4908dec989e": "Zakończ i wyślij z dowolnego miejsca",
+  "086f82a8eddde4f1": "Przywróć domyślne ustawienie kart grupy",
+  "742ded3c1479ddd9": "Pokazuje grupę otwartego czatu jako karty w nagłówku czatu, z mod+1 do mod+9 do przełączania. Pasek boczny dodaje menu nowej sesji w grupie, sortowanie, przeciąganie kart i Zakończone w menu Więcej.",
+  "ddc2fa882cc17b4a": "Przywróć domyślne ustawienie Zakończ i wyślij z dowolnego miejsca",
+  "bc836942d7b82498": "Oznacza na pasku bocznym czat, do którego dyktujesz, i dodaje Zakończ i wyślij do pływającej pigułki nagrywania, aby wiadomość została wysłana nawet po otwarciu innego czatu.",
+  "3b075a85c1df8db6": "czat grupa karty nagłówek pasek zakończone więcej nowa sesja plus przeciągnij karty sortuj skróty",
+  "ed9398c408e74777": "dyktowanie głos nagrywanie znacznik pasek boczny pływający zakończ wyślij inny czat",
+  "cff39bc1fb609322": "Sort",
+  "e3a2cab7d6be085f": "By group",
+  "063078e9c84e928c": "Recently settled",
+  "b53fe751b5b26f97": "Most recent",
+  "f5aa32214c66553e": "Nowy czat bez grupy",
+  "51132ea7f7d6b719": "Collapse group",
+  "2be364bec60ff861": "Expand group",
+  "8826f152c05f3d42": "Expand folder",
+  "06df9d62810879ab": "Collapse folder",
+  "84ffe4dbcacecbd1": "Nagrywanie",
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unsettled,",
+        "other": ["Unsettled ", ["count"], ","]
+      }
+    ]
+  ]
 }

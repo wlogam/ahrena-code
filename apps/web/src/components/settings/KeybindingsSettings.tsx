@@ -80,6 +80,7 @@ import { Toggle } from "../ui/toggle";
 import { toastManager } from "../ui/toast";
 import {
   buildKeybindingRows,
+  isGroupTabJumpCommand,
   filterKeybindingRows,
   KEYBINDING_SOURCE_LABELS,
   buildKeybindingCommandOptions,
@@ -1511,10 +1512,14 @@ function useKeybindingCatalog() {
   const sendShortcut = useClientSettings((settings) => settings.sendShortcut);
   const serverKeybindings = useSettingsScope().environment?.serverConfig?.keybindings;
   const m = useMessages();
+  const groupTabsEnabled = useClientSettings((settings) => settings.groupTabsEnabled);
   const merged = mergeWithDefaultKeybindings(serverKeybindings ?? []);
+  const shown = (command: string) => groupTabsEnabled || !isGroupTabJumpCommand(command);
   return {
-    commandOptions: buildKeybindingCommandOptions(merged, m),
-    allRows: buildKeybindingRows(merged, navigator.platform, sendShortcut, m),
+    commandOptions: buildKeybindingCommandOptions(merged, m).filter(shown),
+    allRows: buildKeybindingRows(merged, navigator.platform, sendShortcut, m).filter((row) =>
+      shown(row.command),
+    ),
   };
 }
 

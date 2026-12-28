@@ -7,13 +7,25 @@ import {
   type AgentFilters as AgentFilterState,
 } from "@t3tools/contracts";
 import { AgentFilters } from "./AgentFilters";
-import { ChatStatusTabs, NewChatGroupButton, ChatGroupHeader } from "./sidebar/ChatGroupControls";
+import {
+  ChatStatusTabs,
+  ClassicChatStatusTabs,
+  NewChatGroupButton,
+  ChatGroupHeader,
+  RecentChatsHeader,
+  SettledFolderHeader,
+} from "./sidebar/ChatGroupControls";
+import { foldersOf, type GroupTabsFolder } from "../groupTabs";
+import { groupSettledChats, SETTLED_FOLDER_GROUP_PREFIX } from "../sidebarSettledChats";
 import {
   chatStatus,
   groupChats,
+  latestChatToOpen,
   moveChatsToGroup,
   PINNED_CHAT_GROUP_ID,
+  RECENT_CHAT_GROUP_ID,
   selectStatusTabThreads,
+  type ChatListSort,
   type ChatStatusFilter,
 } from "../sidebarChatGroups";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -108,6 +120,7 @@ import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/th
 
 import { ArrowUpLeftIcon, ChevronDownIcon, PlusIcon } from "lucide-react";
 import {
+  Fragment,
   memo,
   useEffect,
   useLayoutEffect,
@@ -168,6 +181,7 @@ import {
 } from "../hooks/useThreadActions";
 import { canOpenThreadInNewTab, runChatGroupAction } from "../hooks/useThreadActionMenu";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { resolveNewSessionModelSelection, type NewSessionProvider } from "../hooks/useNewSession";
 import { useChosenProjectScope } from "../hooks/useChosenProjectScope";
 import { startNewChat } from "../lib/startNewChat";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
@@ -264,6 +278,7 @@ import {
   type SidebarSection,
 } from "./Sidebar.logic";
 import {
+  chatGroupCollisionDetection,
   createSidebarCollisionDetection,
   createSidebarSortingStrategy,
   restrictBelowSidebarLabel,
@@ -417,12 +432,15 @@ function SidebarSortableContext({
   routeThreadKey,
   snoozedThreadCount,
   ids,
+  groupDropIds,
 }: Required<
   Omit<Parameters<typeof createSidebarSortingStrategy>[0], "cardHeight" | "slimHeight">
 > & {
   dragging: boolean;
   /** Sortable ids when they are not the list items', such as search results. */
   ids?: string[] | undefined;
+  /** Joined ids of the group headers, registered as droppables beside the rows. */
+  groupDropIds?: string | undefined;
   children: ReactNode;
 }) {
   const strategy = dragging
@@ -436,8 +454,12 @@ function SidebarSortableContext({
         snoozedThreadCount,
       })
     : IDLE_SORTING_STRATEGY;
+  // A droppable outside the items would zero the dragged row's transform and drop it from the pointer.
+  const sortableIds = groupDropIds
+    ? [...items.map(sidebarListItemId), ...groupDropIds.split("\n")]
+    : items.map(sidebarListItemId);
   return (
-    <SortableContext items={ids ?? items.map(sidebarListItemId)} strategy={strategy}>
+    <SortableContext items={ids ?? sortableIds} strategy={strategy}>
       {children}
     </SortableContext>
   );
@@ -450,6 +472,8 @@ const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
 const REVEAL_ROW_CLASS_NAME =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
+const ChatListSortSchema = Schema.Literals(["group", "recent"]);
+const CHAT_SORT_KEY = "t3code:sidebar:chat-sort";
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
@@ -565,7 +589,10 @@ function routeThreadOnly(
 function useSidebarThreads(input: {
   readonly agentFilters: AgentFilterState;
   readonly chatStatusFilter: ChatStatusFilter;
+  readonly chatSort: ChatListSort;
+  readonly groupTabs: boolean;
   readonly projectScopeKey: string | null;
+  readonly settledFolders: readonly GroupTabsFolder[];
   readonly scopedProjectKeys: ReadonlySet<string> | null;
   readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
@@ -581,6 +608,8 @@ function useSidebarThreads(input: {
 }) {
   const {
     projectScopeKey,
+    settledFolders,
+    groupTabs,
     scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds,
@@ -639,6 +668,13 @@ function useSidebarThreads(input: {
     settledTail.scopeKey === projectScopeKey
       ? settledTail.count
       : THREAD_LIST_SETTLED_INITIAL_COUNT;
+  // With group tabs and chat groups, settled chats list only under More → Settled; otherwise
+  // they keep their own shelf at the foot of the list.
+  const settledUnderMore = groupTabs && chatGroupsEnabled;
+  const settledFilter = settledUnderMore && input.chatStatusFilter === "settled";
+  const settledShelfOpen = settledUnderMore
+    ? settledFilter
+    : chatGroupsEnabled || settledShelfExpanded;
 
   const agentFiltering = hasAgentFilters(input.agentFilters);
   const matchesAgent = (thread: EnvironmentThreadShell) =>
@@ -660,13 +696,13 @@ function useSidebarThreads(input: {
 
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
     partition;
-  // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
+  // Older settled threads load in pages, and only while the Settled filter is the one shown.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
       environmentIds: [...serverConfigs.keys()],
       scopedProjectKeys,
     }),
-    expanded: chatGroupsEnabled || settledShelfExpanded,
+    expanded: settledShelfOpen,
     visibleCount: settledVisibleCount,
   });
   const shelves = deriveThreadListShelves({
@@ -675,7 +711,7 @@ function useSidebarThreads(input: {
     settledThreads,
     workingShelfExpanded: chatGroupsEnabled || workingShelfExpanded,
     snoozedShelfExpanded: chatGroupsEnabled || snoozedShelfExpanded,
-    settledShelfExpanded: chatGroupsEnabled || settledShelfExpanded,
+    settledShelfExpanded: settledShelfOpen,
     workingRouteThreadKey: routeRowThreadKey,
     parkedRouteThreadKey: shelfRouteThreadKey,
     settledLimit: settledVisibleCount,
@@ -727,20 +763,30 @@ function useSidebarThreads(input: {
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
-    ...renderedSettledThreads,
+    ...(settledUnderMore ? [] : renderedSettledThreads),
   ];
   const chatGroupsNow = `${nowMinute}:00.000Z`;
   const unfilteredChatOrganization = chatGroupsEnabled
-    ? groupChats(
-        chatGroups,
-        ungroupedOrder,
-        input.chatStatusFilter,
-        chatGroupsNow,
-        ungroupedCollapsed,
-        pinnedCollapsed,
-        pinnedGroupIds,
-        pinnedInStrip,
-      )
+    ? settledFilter
+      ? groupSettledChats({
+          groups: chatGroups,
+          threads: renderedSettledThreads,
+          folders: settledFolders,
+          pinnedGroupIds,
+          ungroupedCollapsed,
+          sort: input.chatSort,
+        })
+      : groupChats(
+          chatGroups,
+          ungroupedOrder,
+          input.chatStatusFilter,
+          chatGroupsNow,
+          ungroupedCollapsed,
+          pinnedCollapsed,
+          pinnedGroupIds,
+          pinnedInStrip,
+          groupTabs ? { sort: input.chatSort } : { includeSettled: true },
+        )
     : null;
   const chatOrganization = agentFiltering
     ? (unfilteredChatOrganization?.map((entry) => ({
@@ -757,7 +803,7 @@ function useSidebarThreads(input: {
     [activeThreads, "active"],
     [workingThreads, "working"],
     [snoozedThreads, "snoozed"],
-    [settledThreads, "settled"],
+    ...(settledUnderMore ? [] : ([[settledThreads, "settled"]] as const)),
   ] as const) {
     for (const thread of list) sectionByThreadKey.set(threadShellKey(thread), section);
   }
@@ -790,6 +836,7 @@ function useSidebarThreads(input: {
       })),
     settledShelfExpanded,
     toggleSettledShelf: () => setSettledShelfExpanded((value) => !value),
+    renderedSettledThreads,
     snoozedShelfExpanded,
     toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
@@ -805,11 +852,14 @@ function useSidebarThreads(input: {
         if (!next.delete(projectKey)) next.add(projectKey);
         return next;
       }),
-    renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
-    threadByKey: new Map(ungroupedOrder.map((thread) => [threadShellKey(thread), thread] as const)),
+    threadByKey: new Map(
+      [...ungroupedOrder, ...(settledFilter ? renderedSettledThreads : [])].map(
+        (thread) => [threadShellKey(thread), thread] as const,
+      ),
+    ),
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
     snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
@@ -1078,6 +1128,7 @@ const SIDEBAR_DRAG_LABEL_HEIGHT = 24;
 const scrollRecentSearchIntoView = (node: HTMLElement | null) => {
   node?.scrollIntoView({ block: "nearest" });
 };
+const CHAT_GROUP_DRAG_PEEK_MS = 500;
 
 const threadSearchResultId = (index: number) => `sidebar-thread-search-result-${index}`;
 
@@ -1188,6 +1239,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const chatGroups = useClientSettings((settings) => settings.sidebarChatGroups);
   const pinnedGroupIds = useClientSettings((settings) => settings.sidebarPinnedGroupIds);
   const [chatStatusFilter, setChatStatusFilter] = useState<ChatStatusFilter>("all");
+  const groupTabsEnabled = useClientSettings((settings) => settings.groupTabsEnabled);
+  const voiceFinishAndSendEnabled = useClientSettings(
+    (settings) => settings.voiceFinishAndSendEnabled,
+  );
+  const settledUnderMore = groupTabsEnabled && chatGroupsEnabled;
+  const [chatSort, setChatSort] = useLocalStorage<ChatListSort, ChatListSort>(
+    CHAT_SORT_KEY,
+    "group",
+    ChatListSortSchema,
+  );
   const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const manualProjectOrder = useClientSettings(
     (settings) => settings.sidebarProjectSortOrder === "manual",
@@ -1270,6 +1331,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     readonly activeSection: SidebarSection;
     readonly occurredAt: string;
     readonly activationY: number | null;
+    readonly activeHeight: number | null;
     readonly targetSection: SidebarSection | null;
     /** The group the dragged thread would join or stay in. */
     readonly targetGroup: string | null;
@@ -1277,6 +1339,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     /** How far drop hints and a row turning into a card can reach past the list end. */
     readonly reach: number;
   } | null>(null);
+  const [dragOverGroupId, setDragOverGroupId] = useState<string | null>(null);
+  const [peekGroupId, setPeekGroupId] = useState<string | null>(null);
+  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dragSensorRef = useRef<SidebarPointerSensor | null>(null);
   const contextDragKeyRef = useRef<string | null>(null);
   const folderMoveRowRef = useRef<HTMLElement | null>(null);
@@ -1571,6 +1636,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showMoreSettled,
     settledShelfExpanded,
     toggleSettledShelf,
+    renderedSettledThreads,
     snoozedShelfExpanded,
     toggleSnoozedShelf,
     workingShelfExpanded,
@@ -1581,7 +1647,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
-    renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys: allOrderedThreadKeys,
@@ -1594,7 +1659,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarThreads({
     agentFilters: effectiveAgentFilters,
     chatStatusFilter,
+    chatSort,
+    groupTabs: groupTabsEnabled,
     projectScopeKey,
+    settledFolders: foldersOf(projectGroups),
     scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds,
@@ -1756,6 +1824,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           false,
           false,
           pinnedGroupIds,
+          false,
+          { includeSettled: true },
         )
           .map((entry) => ({
             ...entry,
@@ -1842,6 +1912,41 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ...(state ? { state } : {}),
     });
   };
+
+  const openLatestChat = (members: readonly EnvironmentThreadShell[]) => {
+    const target = latestChatToOpen(members, routeThreadKey);
+    if (target) void navigateToThread(scopeThreadRef(target.environmentId, target.id));
+  };
+  const openLatestInFolder = (group: SidebarProjectSnapshot) => {
+    const folder = projectFolders?.find(
+      (candidate) => candidate.group.projectKey === group.projectKey,
+    );
+    if (folder) openLatestChat([...folder.threads, ...folder.hiddenThreads]);
+  };
+  const newChatProjects = projects
+    .filter((project) => !project.archivedAt)
+    .map((project) => ({
+      ref: scopeProjectRef(project.environmentId, project.id),
+      label: project.title,
+    }));
+  // Opens a new chat in the project, with the agent picked from a group's or the list's plus menu.
+  const startChatWithKind = (project: ScopedProjectRef, kind?: NewSessionProvider) =>
+    handleNewThread(project).then((opened) => {
+      if (!opened) return opened;
+      const selection = kind
+        ? resolveNewSessionModelSelection(kind, project.environmentId, project.projectId)
+        : null;
+      if (selection) {
+        useComposerDraftStore
+          .getState()
+          .setModelSelection(opened.draftId, selection, { explicit: true });
+      }
+      return opened;
+    });
+  const groupLabelByKey =
+    groupTabsEnabled && chatGroupsEnabled && chatSort === "recent" && !isSearchingThreads
+      ? new Map(chatGroups.flatMap((group) => group.threadKeys.map((key) => [key, group.name])))
+      : null;
 
   const handleFileDrop = async (target: ScopedThreadRef | DraftId, files: File[]) => {
     const location =
@@ -2220,6 +2325,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const finishThreadDrag = (started: boolean) => {
     dragSensorRef.current = null;
     contextDragKeyRef.current = null;
+    clearTimeout(peekTimerRef.current);
+    setDragOverGroupId(null);
     const scroll = dragScrollRef.current;
     dragScrollRef.current = null;
     endThreadContextDrag();
@@ -2610,6 +2717,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       occurredAt: new Date().toISOString(),
       activationY:
         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
+      activeHeight:
+        list
+          ?.querySelector(`[data-sidebar-row="${CSS.escape(activeKey)}"]`)
+          ?.closest("li")
+          ?.getBoundingClientRect().height ?? null,
     });
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
@@ -2621,7 +2733,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     !hasProjectFolders &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
-    (settledCount === 0 || scopedProjectGroups.length > 0);
+    ((settledUnderMore ? settledThreads.length : settledCount) === 0 ||
+      scopedProjectGroups.length > 0);
   const showEmptyState = useComposerDraftStore(
     (store) =>
       canShowEmptyState &&
@@ -2683,7 +2796,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         activeThreads.length +
         workingThreads.length +
         snoozedThreads.length +
-        settledCount ===
+        (settledUnderMore ? 0 : settledCount) ===
         0
     ) {
       return [];
@@ -2703,10 +2816,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
     }
-    items.push({ kind: "marker", marker: "settled-header" });
-    const settledRows = rowsOf(renderedSettledThreads, "settled");
-    items.push({ kind: "marker", marker: "settled-placeholder" });
-    items.push(...settledRows);
+    if (!settledUnderMore) {
+      items.push({ kind: "marker", marker: "settled-header" });
+      const settledRows = rowsOf(renderedSettledThreads, "settled");
+      items.push({ kind: "marker", marker: "settled-placeholder" });
+      items.push(...settledRows);
+    }
     return items;
   })();
   // Preserve the list while streamed updates leave order unchanged to retain row memoization.
@@ -2771,7 +2886,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     previousShelfLayoutKeyRef.current = shelfLayoutKey;
     listMotionRef.current?.update(listMotionPass.animate && shelvesUnchanged);
   }, [listMotionPass, shelfLayoutKey]);
+  const hoverChatGroup = (overId: string | null) => {
+    const entry =
+      overId === null
+        ? undefined
+        : visibleChatOrganization?.find((candidate) =>
+            overId.startsWith("chat-group:")
+              ? candidate.group.id === overId.slice("chat-group:".length)
+              : candidate.members.some((thread) => threadShellKey(thread) === overId),
+          );
+    const groupId = entry && entry.group.id !== PINNED_CHAT_GROUP_ID ? entry.group.id : null;
+    setDragOverGroupId(groupId);
+    if (groupId !== null && groupId === peekGroupId) return;
+    clearTimeout(peekTimerRef.current);
+    setPeekGroupId(null);
+    if (groupId === null || !entry?.group.collapsed) return;
+    peekTimerRef.current = setTimeout(() => setPeekGroupId(groupId), CHAT_GROUP_DRAG_PEEK_MS);
+  };
   const handleThreadDragOver = (event: DragOverEvent) => {
+    if (groupTabsEnabled && chatGroupsEnabled && !isContextDrag) {
+      hoverChatGroup(event.over ? String(event.over.id) : null);
+      return;
+    }
     const target = event.over
       ? resolveSidebarDropTarget(sidebarListItems, String(event.active.id), String(event.over.id))
       : null;
@@ -2785,7 +2921,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : { ...current, targetSection, targetGroup },
     );
   };
-
   // Keep non-drag orders constant to preserve sorting strategy and row identity during streaming.
   const draggedSettledOrder =
     dragState === null
@@ -2898,27 +3033,41 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return { target, thread, source, group, plan };
   };
   const dndCollisionDetection =
-    draggedKey === undefined || (chatGroupsEnabled && !isContextDrag)
-      ? createSidebarCollisionDetection(() => true)
-      : createSidebarCollisionDetection((id) => planDrop(draggedKey, id) !== null, {
-          items: sidebarListItems,
-          activationY: dragActivationY ?? null,
-        });
+    groupTabsEnabled && chatGroupsEnabled && !isContextDrag
+      ? chatGroupCollisionDetection
+      : draggedKey === undefined || (chatGroupsEnabled && !isContextDrag)
+        ? createSidebarCollisionDetection(() => true)
+        : createSidebarCollisionDetection((id) => planDrop(draggedKey, id) !== null, {
+            items: sidebarListItems,
+            activationY: dragActivationY ?? null,
+          });
+  const clearChatGroupPeek = () => {
+    clearTimeout(peekTimerRef.current);
+    setPeekGroupId(null);
+  };
   const handleThreadDragEnd = (event: DragEndEvent) => {
     if (chatGroupsEnabled && !isContextDrag) {
       const target = String(event.collisions?.[0]?.id ?? event.over?.id ?? "");
-      if (!target) return;
+      if (!target) return clearChatGroupPeek();
       const groupId = target.startsWith("chat-group:")
         ? target.slice("chat-group:".length)
         : (chatGroups.find((group) => group.threadKeys.includes(target))?.id ?? "");
-      void persistClientSettingsUpdate((current) => ({
+      const movedKey = String(event.active.id);
+      const persisted = persistClientSettingsUpdate((current) => ({
         ...current,
-        sidebarChatGroups: moveChatsToGroup(
-          current.sidebarChatGroups,
-          [String(event.active.id)],
-          groupId || null,
-        ),
+        sidebarChatGroups: moveChatsToGroup(current.sidebarChatGroups, [movedKey], groupId || null),
       }));
+      if (!groupTabsEnabled) return;
+      // The desktop persists over IPC, so the new list lands after the write, not on the drop.
+      void persisted.finally(() => {
+        setPeekGroupId(null);
+        // The row changes group and remounts, which leaves focus on the body.
+        requestAnimationFrame(() =>
+          threadListRef.current
+            ?.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(movedKey)}"]`)
+            ?.focus({ preventScroll: true, focusVisible: false }),
+        );
+      });
       return;
     }
     if (projectFolders !== null) return;
@@ -4016,13 +4165,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             />
             {chatGroupsEnabled ? (
               <>
-                <ChatStatusTabs
-                  value={chatStatusFilter}
-                  onChange={setChatStatusFilter}
-                  threads={statusTabs.threads}
-                  settledCount={statusTabs.settledCount}
-                  now={chatGroupsNow}
-                />
+                {groupTabsEnabled ? (
+                  <ChatStatusTabs
+                    value={chatStatusFilter}
+                    onChange={setChatStatusFilter}
+                    threads={statusTabs.threads}
+                    settledCount={statusTabs.settledCount}
+                    now={chatGroupsNow}
+                    sort={chatSort}
+                    onSortChange={setChatSort}
+                  />
+                ) : (
+                  <ClassicChatStatusTabs
+                    value={chatStatusFilter}
+                    onChange={setChatStatusFilter}
+                    threads={statusTabs.threads}
+                    settledCount={statusTabs.settledCount}
+                    now={chatGroupsNow}
+                  />
+                )}
                 <NewChatGroupButton />
               </>
             ) : null}
@@ -4231,7 +4392,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ) : scopedProjectGroups.length > 0 ? (
                 <>
                   <span>
-                    {settledCount > 0
+                    {(settledUnderMore ? settledThreads.length : settledCount) > 0
                       ? scopedProjectGroups.length > 1
                         ? gt`No active threads in these projects`
                         : gt`No active threads in ${{ project: scopedProjectGroups[0]!.displayName }}`
@@ -4261,10 +4422,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onDragStart={handleThreadDragStart}
               onDragOver={handleThreadDragOver}
               onDragEnd={handleThreadDragEnd}
+              onDragCancel={clearChatGroupPeek}
             >
               <SidebarSortableContext
                 items={sidebarListItems}
                 ids={isSearchingThreads ? [...threadSearchResultKeys] : undefined}
+                groupDropIds={
+                  groupTabsEnabled && chatGroupsEnabled
+                    ? visibleChatOrganization
+                        ?.map((entry) => `chat-group:${entry.group.id}`)
+                        .join("\n")
+                    : undefined
+                }
                 dragging={dragState !== null}
                 enabled={!isContextDrag && !chatGroupsEnabled}
                 settledOrder={draggedSettledOrder}
@@ -4327,133 +4496,165 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               ? "card"
                               : "slim";
                       return (
-                        <MemoSortableThreadRow
-                          key={threadKey}
-                          sortableId={threadKey}
-                          contextDrag={isSearchingThreads || isContextDrag}
-                          sortableDisabled={
-                            renamingThreadKey === threadKey ||
-                            (!chatGroupsEnabled && !draggableThreadKeys.has(threadKey)) ||
-                            optimisticDrop !== null
-                          }
-                          thread={thread}
-                          variant={rowVariant}
-                          organizationStatus={chatGroupsEnabled}
-                          onSelectTag={selectTag}
-                          search={
-                            isSearchingThreads
-                              ? {
-                                  query: textSearchQuery,
-                                  matchedTag: tagSearch?.tag ?? null,
-                                  resultId: threadSearchResultId(
-                                    threadSearchResultKeys.indexOf(threadKey),
-                                  ),
-                                  highlighted:
-                                    threadSearchResultKeys[activeSearchResultIndex] === threadKey,
-                                  scrollIntoView:
-                                    scrollActiveSearchResult &&
-                                    threadSearchResultKeys[activeSearchResultIndex] === threadKey,
-                                  onHighlight: () => {
-                                    setScrollActiveSearchResult(false);
-                                    setSearchHighlightKey(threadKey);
-                                  },
-                                  onSelect: () => selectThreadSearchResult(thread),
-                                }
-                              : undefined
-                          }
-                          lastInGroup={
-                            outline?.collapsed === true || outline?.members.at(-1) === thread
-                          }
-                          followsGroupDrag={outline !== undefined && outline === draggedOutline}
-                          dragInGroup={
-                            dragState?.activeKey === threadKey && !isContextDrag
-                              ? dragState.targetSection !== "settled" &&
-                                dragState.targetGroup !== null
-                              : null
-                          }
-                          activeGroup={outline?.active}
-                          groupTint={
-                            groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
-                          }
-                          layout={rowLayout}
-                          section={section}
-                          navigationParent={
-                            outline?.id ??
-                            folderRow ??
-                            (section === "working" || section === "snoozed" || section === "settled"
-                              ? `shelf:${section}`
-                              : undefined)
-                          }
-                          variantAction={
-                            section === "snoozed"
-                              ? "unsnooze"
-                              : section === "settled"
-                                ? "unsettle"
-                                : "settle"
-                          }
-                          settlementSupported={serverConfigs.has(thread.environmentId)}
-                          snoozeSupported={serverConfigs.has(thread.environmentId)}
-                          pinningSupported={serverConfigs.has(thread.environmentId)}
-                          multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
-                          isPinned={thread.pinnedAt != null}
-                          dropVerb={
-                            dragState?.activeKey === threadKey
-                              ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
-                              : null
-                          }
-                          dragOverPinned={
-                            dragState?.activeKey === threadKey && dragTargetSection === "pinned"
-                          }
-                          sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
-                          snoozedUntil={
-                            section === "snoozed" && !outline?.sharedWakeAt
-                              ? (thread.snoozedUntil ?? null)
-                              : null
-                          }
-                          wokeAt={threadWokeAt(thread, { now: snoozeNow })}
-                          isActive={routeRowThreadKey === threadKey}
-                          revealRef={routeRowThreadKey === threadKey ? revealActiveRow : undefined}
-                          isRouteThread={routeThreadKey === threadKey}
-                          readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
-                          jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                          environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
-                          environmentMachine={
-                            environmentMachineById.get(thread.environmentId) ?? "server"
-                          }
-                          project={
-                            projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null
-                          }
-                          projectIconFallbacks={projectIconFallbacksByKey.get(
-                            `${thread.environmentId}:${thread.projectId}`,
-                          )}
-                          projectDisplayName={
-                            projectDisplayNameByKey.get(
+                        <Fragment key={threadKey}>
+                          {groupTabsEnabled &&
+                          chatGroupsEnabled &&
+                          dragState?.activeKey === threadKey &&
+                          dragState.activeHeight !== null ? (
+                            <li
+                              aria-hidden
+                              data-chat-drag-origin
+                              className="pointer-events-none -mb-px h-0 list-none"
+                            >
+                              <div
+                                className="rounded-md border border-dashed border-sidebar-border"
+                                style={{ height: dragState.activeHeight }}
+                              />
+                            </li>
+                          ) : null}
+                          <MemoSortableThreadRow
+                            sortableId={threadKey}
+                            contextDrag={isSearchingThreads || isContextDrag}
+                            sortableDisabled={
+                              renamingThreadKey === threadKey ||
+                              (!chatGroupsEnabled && !draggableThreadKeys.has(threadKey)) ||
+                              groupLabelByKey !== null ||
+                              optimisticDrop !== null
+                            }
+                            thread={thread}
+                            variant={rowVariant}
+                            organizationStatus={chatGroupsEnabled}
+                            groupLabel={groupLabelByKey?.get(threadKey) ?? null}
+                            recordingMarkEnabled={voiceFinishAndSendEnabled}
+                            translucentWhileHeld={groupTabsEnabled && chatGroupsEnabled}
+                            onSelectTag={selectTag}
+                            search={
+                              isSearchingThreads
+                                ? {
+                                    query: textSearchQuery,
+                                    matchedTag: tagSearch?.tag ?? null,
+                                    resultId: threadSearchResultId(
+                                      threadSearchResultKeys.indexOf(threadKey),
+                                    ),
+                                    highlighted:
+                                      threadSearchResultKeys[activeSearchResultIndex] === threadKey,
+                                    scrollIntoView:
+                                      scrollActiveSearchResult &&
+                                      threadSearchResultKeys[activeSearchResultIndex] === threadKey,
+                                    onHighlight: () => {
+                                      setScrollActiveSearchResult(false);
+                                      setSearchHighlightKey(threadKey);
+                                    },
+                                    onSelect: () => selectThreadSearchResult(thread),
+                                  }
+                                : undefined
+                            }
+                            lastInGroup={
+                              outline?.collapsed === true || outline?.members.at(-1) === thread
+                            }
+                            followsGroupDrag={outline !== undefined && outline === draggedOutline}
+                            dragInGroup={
+                              dragState?.activeKey === threadKey && !isContextDrag
+                                ? dragState.targetSection !== "settled" &&
+                                  dragState.targetGroup !== null
+                                : null
+                            }
+                            activeGroup={outline?.active}
+                            groupTint={
+                              groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
+                            }
+                            layout={rowLayout}
+                            section={section}
+                            navigationParent={
+                              outline?.id ??
+                              folderRow ??
+                              (section === "working" ||
+                              section === "snoozed" ||
+                              (section === "settled" && !settledUnderMore)
+                                ? `shelf:${section}`
+                                : undefined)
+                            }
+                            variantAction={
+                              section === "snoozed"
+                                ? "unsnooze"
+                                : section === "settled"
+                                  ? "unsettle"
+                                  : "settle"
+                            }
+                            settlementSupported={serverConfigs.has(thread.environmentId)}
+                            snoozeSupported={serverConfigs.has(thread.environmentId)}
+                            pinningSupported={serverConfigs.has(thread.environmentId)}
+                            multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
+                            isPinned={thread.pinnedAt != null}
+                            dropVerb={
+                              dragState?.activeKey === threadKey &&
+                              !(groupTabsEnabled && chatGroupsEnabled)
+                                ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
+                                : null
+                            }
+                            dragOverPinned={
+                              dragState?.activeKey === threadKey && dragTargetSection === "pinned"
+                            }
+                            sweepAction={
+                              actionSweep?.keys.has(threadKey) ? actionSweep.action : null
+                            }
+                            snoozedUntil={
+                              section === "snoozed" && !outline?.sharedWakeAt
+                                ? (thread.snoozedUntil ?? null)
+                                : null
+                            }
+                            wokeAt={threadWokeAt(thread, { now: snoozeNow })}
+                            isActive={routeRowThreadKey === threadKey}
+                            revealRef={
+                              routeRowThreadKey === threadKey ? revealActiveRow : undefined
+                            }
+                            isRouteThread={routeThreadKey === threadKey}
+                            readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
+                            jumpLabel={
+                              showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null
+                            }
+                            environmentLabel={
+                              environmentLabelById.get(thread.environmentId) ?? null
+                            }
+                            environmentMachine={
+                              environmentMachineById.get(thread.environmentId) ?? "server"
+                            }
+                            project={
+                              projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
+                              null
+                            }
+                            projectIconFallbacks={projectIconFallbacksByKey.get(
                               `${thread.environmentId}:${thread.projectId}`,
-                            ) ?? null
-                          }
-                          providerEntryByInstanceId={
-                            providerEntriesByEnvironment.get(thread.environmentId) ??
-                            EMPTY_PROVIDER_ENTRIES
-                          }
-                          timestampFormat={timestampFormat}
-                          onThreadClick={handleThreadClickStable}
-                          onThreadActivate={navigateToThread}
-                          onStartRename={startThreadRename}
-                          onRenameTitleChange={setRenamingTitle}
-                          onCommitRename={commitThreadRename}
-                          onCancelRename={cancelThreadRename}
-                          isRenaming={renamingThreadKey === threadKey}
-                          renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
-                          onContextMenu={handleThreadContextMenu}
-                          onSettle={attemptSettleStable}
-                          onActionSweepStart={startActionSweep}
-                          onUnsettle={attemptUnsettle}
-                          onSnooze={attemptSnooze}
-                          onUnsnooze={attemptUnsnooze}
-                          onUnpin={attemptUnpin}
-                          onAcknowledgeWoke={acknowledgeWoke}
-                          onFileDropThreads={handleFileDrop}
-                        />
+                            )}
+                            projectDisplayName={
+                              projectDisplayNameByKey.get(
+                                `${thread.environmentId}:${thread.projectId}`,
+                              ) ?? null
+                            }
+                            providerEntryByInstanceId={
+                              providerEntriesByEnvironment.get(thread.environmentId) ??
+                              EMPTY_PROVIDER_ENTRIES
+                            }
+                            timestampFormat={timestampFormat}
+                            onThreadClick={handleThreadClickStable}
+                            onThreadActivate={navigateToThread}
+                            onStartRename={startThreadRename}
+                            onRenameTitleChange={setRenamingTitle}
+                            onCommitRename={commitThreadRename}
+                            onCancelRename={cancelThreadRename}
+                            isRenaming={renamingThreadKey === threadKey}
+                            renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
+                            onContextMenu={handleThreadContextMenu}
+                            onSettle={attemptSettleStable}
+                            onActionSweepStart={startActionSweep}
+                            onUnsettle={attemptUnsettle}
+                            onSnooze={attemptSnooze}
+                            onUnsnooze={attemptUnsnooze}
+                            onUnpin={attemptUnpin}
+                            onAcknowledgeWoke={acknowledgeWoke}
+                            onFileDropThreads={handleFileDrop}
+                          />
+                        </Fragment>
                       );
                     };
                     const from =
@@ -4484,23 +4685,46 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           entry.group.id === PINNED_CHAT_GROUP_ID
                         )
                           continue;
-                        const expanded = !entry.group.collapsed;
-                        items.push(
-                          <ChatGroupHeader
-                            key={`chat-group:${entry.group.id}`}
-                            group={entry.group}
-                            members={entry.members}
-                            expanded={expanded}
-                            now={chatGroupsNow}
-                            projects={projects
-                              .filter((project) => !project.archivedAt)
-                              .map((project) => ({
-                                ref: scopeProjectRef(project.environmentId, project.id),
-                                label: project.title,
-                              }))}
-                            onNewThread={(project) => {
-                              void handleNewThread(project).then((opened) => {
-                                if (opened)
+                        const expanded = !entry.group.collapsed || peekGroupId === entry.group.id;
+                        const sortedAsOneList = entry.group.id === RECENT_CHAT_GROUP_ID;
+                        const settledFolder = entry.group.id.startsWith(
+                          SETTLED_FOLDER_GROUP_PREFIX,
+                        );
+                        if (sortedAsOneList && chatStatusFilter !== "settled")
+                          items.push(
+                            <RecentChatsHeader
+                              key={`chat-group:${entry.group.id}`}
+                              count={entry.members.length}
+                              projects={newChatProjects}
+                              onNewThread={(project, kind) => {
+                                void startChatWithKind(project, kind);
+                              }}
+                            />,
+                          );
+                        if (settledFolder)
+                          items.push(
+                            <SettledFolderHeader
+                              key={`chat-group:${entry.group.id}`}
+                              label={entry.group.name}
+                              count={entry.members.length}
+                            />,
+                          );
+                        else if (!sortedAsOneList)
+                          items.push(
+                            <ChatGroupHeader
+                              key={`chat-group:${entry.group.id}`}
+                              group={entry.group}
+                              members={entry.members}
+                              expanded={expanded}
+                              dropTarget={dragOverGroupId === entry.group.id}
+                              now={chatGroupsNow}
+                              {...(groupTabsEnabled
+                                ? { onOpenLatest: () => openLatestChat(entry.members) }
+                                : {})}
+                              projects={newChatProjects}
+                              onNewThread={(project, kind) => {
+                                void startChatWithKind(project, kind).then((opened) => {
+                                  if (!opened) return;
                                   return persistClientSettingsUpdate((current) => ({
                                     ...current,
                                     sidebarChatGroups: moveChatsToGroup(
@@ -4513,17 +4737,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                       entry.group.id || null,
                                     ),
                                   }));
-                              });
-                            }}
-                          />,
-                        );
+                                });
+                              }}
+                            />,
+                          );
                         if (expanded)
                           for (const thread of entry.threads)
                             items.push(
                               renderThreadRow(
                                 thread,
-                                sectionByThreadKey.get(threadShellKey(thread)) ?? "active",
-                                `chat-group:${entry.group.id}`,
+                                sectionByThreadKey.get(threadShellKey(thread)) ??
+                                  (settledThreadKeys.has(threadShellKey(thread))
+                                    ? "settled"
+                                    : "active"),
+                                sortedAsOneList || settledFolder
+                                  ? undefined
+                                  : `chat-group:${entry.group.id}`,
                               ),
                             );
                       }
@@ -4656,6 +4885,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               draggedProject={draggedProject}
                               onDropProject={dropProject}
                               onToggle={toggleProjectFolder}
+                              {...(groupTabsEnabled ? { onOpenLatest: openLatestInFolder } : {})}
                               onNewThread={startThreadInProjectFolder}
                               onContextMenu={handleProjectFolderContextMenu}
                             />,
@@ -4811,15 +5041,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     return items;
                   })()}
                   {!isSearchingThreads &&
-                  (chatGroupsEnabled
-                    ? chatStatusFilter === "all" || chatStatusFilter === "settled"
-                    : settledShelfExpanded) &&
+                  (settledUnderMore
+                    ? chatStatusFilter === "settled"
+                    : chatGroupsEnabled
+                      ? chatStatusFilter === "all" || chatStatusFilter === "settled"
+                      : settledShelfExpanded) &&
                   hiddenSettledCount > 0 ? (
                     <li className="list-none">
                       <button
                         type="button"
                         data-sidebar-row="settled:more"
-                        data-sidebar-parent="shelf:settled"
+                        {...(settledUnderMore ? {} : { "data-sidebar-parent": "shelf:settled" })}
                         aria-disabled={olderSettledShelf.loading}
                         onClick={() => {
                           if (olderSettledShelf.loading) return;

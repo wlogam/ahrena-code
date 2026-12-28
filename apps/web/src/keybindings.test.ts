@@ -341,6 +341,48 @@ describe("bracket shortcuts on Japanese (JIS) keyboards", () => {
   );
 });
 
+describe("thread jump hints", () => {
+  const hints = (context: Record<string, boolean>) =>
+    shouldShowThreadJumpHintsForModifiers(event({ metaKey: true }), DEFAULT_RESOLVED_KEYBINDINGS, {
+      platform: "MacIntel",
+      context,
+    });
+
+  it("are not shown while a group strip owns mod+N, and come back without one", () => {
+    assert.isFalse(hints({ isDesktop: true, groupTabsOpen: true }));
+    assert.isTrue(hints({ isDesktop: true, groupTabsOpen: false }));
+  });
+});
+
+describe("group tab jump shortcuts", () => {
+  const input = event({ key: "3", metaKey: true });
+  const resolveWith = (context: Record<string, boolean>) =>
+    resolveShortcutCommand(input, DEFAULT_RESOLVED_KEYBINDINGS, {
+      platform: "MacIntel",
+      context,
+    });
+
+  it("take mod+N from the thread jump while the strip is open on desktop", () => {
+    assert.strictEqual(resolveWith({ isDesktop: true, groupTabsOpen: true }), "groupTab.jump.3");
+  });
+
+  it("leave mod+N to the thread jump when no strip is open, and to the browser on the web", () => {
+    assert.strictEqual(resolveWith({ isDesktop: true }), "thread.jump.3");
+    assert.isNull(resolveWith({ isDesktop: false, groupTabsOpen: true }));
+  });
+
+  it("stay quiet in the terminal, the preview and the model picker", () => {
+    for (const context of [
+      { terminalFocus: true },
+      { previewFocus: true },
+      { modelPickerOpen: true },
+    ]) {
+      const command = resolveWith({ isDesktop: true, groupTabsOpen: true, ...context });
+      assert.notStrictEqual(command, "groupTab.jump.3");
+    }
+  });
+});
+
 describe("model picker navigation helpers", () => {
   it("keeps default model jumps off the web even while the picker is open", () => {
     const input = event({ key: "3", metaKey: true });

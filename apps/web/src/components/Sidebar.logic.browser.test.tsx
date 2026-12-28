@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";
-import { useSnoozeWakeClock } from "./Sidebar.logic";
+import { registerGroupTabs } from "../groupTabsVisibility";
+import { threadShortcutContext, useSnoozeWakeClock } from "./Sidebar.logic";
 
 const MOUNTED_AT_MS = Date.parse("2026-10-24T08:00:00.000Z");
 
@@ -29,5 +30,15 @@ describe("useSnoozeWakeClock", () => {
     // The clock lands on the last elapsed wake, so every woken thread has left the shelf.
     const lastWakeMs = MOUNTED_AT_MS + 1 + 39 * 60_000;
     await expect.element(screen.getByRole("status")).toHaveTextContent(String(lastWakeMs));
+  });
+});
+
+describe("threadShortcutContext", () => {
+  it("reports the group strip as open while one is mounted, so its tab jumps shadow the thread jumps", () => {
+    expect(threadShortcutContext(null).groupTabsOpen).toBe(false);
+    const release = registerGroupTabs();
+    expect(threadShortcutContext(null).groupTabsOpen).toBe(true);
+    release();
+    expect(threadShortcutContext(null).groupTabsOpen).toBe(false);
   });
 });

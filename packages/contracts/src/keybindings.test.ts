@@ -36,3 +36,17 @@ it.effect("drops resolved rules with commands this build does not know", () =>
     );
   }),
 );
+
+it.effect("keeps a resolved rule for each group tab jump command", () =>
+  Effect.gen(function* () {
+    const commands = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `groupTab.jump.${n}`);
+    const parsed = yield* decode(
+      ResolvedKeybindingsConfig,
+      commands.map((command) => ({ command, shortcut })),
+    );
+    assert.deepEqual(
+      parsed.map((rule) => rule.command),
+      commands,
+    );
+  }),
+);

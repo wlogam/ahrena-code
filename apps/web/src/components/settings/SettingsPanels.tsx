@@ -542,6 +542,12 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarSubagentTreeEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarSubagentTreeEnabled
       ? [gt`Subagents under sessions`]
       : []),
+    ...(settings.groupTabsEnabled !== DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled
+      ? [gt`Group tabs`]
+      : []),
+    ...(settings.voiceFinishAndSendEnabled !== DEFAULT_UNIFIED_SETTINGS.voiceFinishAndSendEnabled
+      ? [gt`Finish and send from anywhere`]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-settle inactive threads`]
       : []),
@@ -760,6 +766,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarSubagentTreeEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarSubagentTreeEnabled,
+      groupTabsEnabled: DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled,
+      voiceFinishAndSendEnabled: DEFAULT_UNIFIED_SETTINGS.voiceFinishAndSendEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -1046,6 +1054,33 @@ export function GeneralSettingsPanel() {
                 updateSettings({ sidebarSubagentTreeEnabled: Boolean(checked) })
               }
               aria-label={gt`Subagents under sessions`}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("group-tabs")}
+          description={
+            <T>
+              Show the open chat's group as tabs in the chat header, with mod+1 to mod+9 to switch.
+              The sidebar adds a new-session menu per group, sorting, card dragging and Settled
+              under More.
+            </T>
+          }
+          resetAction={
+            settings.groupTabsEnabled !== DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset group tabs to default`}
+                onClick={() =>
+                  updateSettings({ groupTabsEnabled: DEFAULT_UNIFIED_SETTINGS.groupTabsEnabled })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.groupTabsEnabled}
+              onCheckedChange={(checked) => updateSettings({ groupTabsEnabled: Boolean(checked) })}
+              aria-label={gt`Group tabs`}
             />
           }
         />

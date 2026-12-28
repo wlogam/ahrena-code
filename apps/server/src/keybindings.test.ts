@@ -121,8 +121,42 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       yield* keybindings.syncDefaultKeybindingsOnStartup;
 
       const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
-      assert.deepEqual(persisted, SharedKeybindings.DEFAULT_KEYBINDINGS);
+      assert.deepEqual(persisted, SharedKeybindings.PERSISTED_DEFAULT_KEYBINDINGS);
     }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect(
+    "keeps the opt-in group tab jumps out of keybindings.json while still resolving them",
+    () =>
+      Effect.gen(function* () {
+        const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+        const keybindings = yield* Keybindings.Keybindings;
+        const isGroupTabJump = (command: string) => command.startsWith("groupTab.jump.");
+
+        yield* keybindings.syncDefaultKeybindingsOnStartup;
+        const bootstrapped = yield* readKeybindingsConfig(keybindingsConfigPath);
+        assert.isFalse(bootstrapped.some((entry) => isGroupTabJump(entry.command)));
+        assert.deepEqual(
+          bootstrapped,
+          SharedKeybindings.DEFAULT_KEYBINDINGS.filter((rule) => !isGroupTabJump(rule.command)),
+        );
+
+        yield* writeKeybindingsConfig(keybindingsConfigPath, [
+          { key: "mod+shift+y", command: "terminal.toggle" },
+        ]);
+        yield* keybindings.syncDefaultKeybindingsOnStartup;
+        const backfilled = yield* readKeybindingsConfig(keybindingsConfigPath);
+        assert.isFalse(backfilled.some((entry) => isGroupTabJump(entry.command)));
+        assert.isTrue(backfilled.some((entry) => entry.command === "thread.jump.1"));
+
+        const configState = yield* keybindings.loadConfigState;
+        assert.deepEqual(
+          configState.keybindings
+            .map((entry) => entry.command)
+            .filter((command) => isGroupTabJump(command)),
+          [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `groupTab.jump.${n}`),
+        );
+      }).pipe(Effect.provide(layerKeybindings())),
   );
 
   it.effect("uses defaults in runtime when config is malformed without overriding file", () =>
@@ -236,7 +270,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           persisted.some((entry) => entry.command === "terminal.toggle" && entry.key === "mod+j"),
         );
 
-        for (const defaultRule of SharedKeybindings.DEFAULT_KEYBINDINGS) {
+        for (const defaultRule of SharedKeybindings.PERSISTED_DEFAULT_KEYBINDINGS) {
           assert.isTrue(byCommand.has(defaultRule.command), `expected ${defaultRule.command}`);
         }
         assert.isTrue(byCommand.has("script.run-tests.run"));

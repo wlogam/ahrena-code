@@ -4,6 +4,7 @@
 import {
   AuthStandardClientScopes,
   EnvironmentId,
+  EventId,
   ExecutionEnvironmentDescriptor,
   MessageId,
   OrchestrationV2DispatchCommandError,
@@ -239,6 +240,11 @@ export interface FakeThread {
   readonly providerSubagentOf?: ThreadId;
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
   readonly olderSettled?: true;
+  readonly settled?: true;
+  /** When a settled thread was settled; every settled thread shares one instant otherwise. */
+  readonly settledAt?: DateTime.Utc;
+  readonly sentAt?: DateTime.Utc;
+  readonly returnedAt?: DateTime.Utc;
   /** Makes this a thread whose snooze has ended, which the sidebar marks Woke until it is visited. */
   readonly woke?: true;
   /** Makes this a thread deleted on the server: the shell leaves it out and its detail says so. */
@@ -295,6 +301,15 @@ export function threadWithHistory(
 
 const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSubagentOf;
 
+const omitSettled = ({
+  settled: _settled,
+  settledAt: _settledAt,
+  sentAt: _sentAt,
+  returnedAt: _returnedAt,
+  olderSettled: _older,
+  ...rest
+}: FakeThread): FakeThread => rest;
+
 function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
   const latest = thread.runs.at(-1);
   const modelSelection = thread.modelSelection ?? MODEL;
@@ -334,14 +349,16 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: AT,
+    ...(thread.sentAt ? { latestUserAuthoredMessageAt: thread.sentAt } : {}),
+    ...(thread.returnedAt ? { unsettledAt: thread.returnedAt } : {}),
     hasActionableProposedPlan: false,
     itemCount: thread.items.length,
     visibleItemCount: thread.items.length,
     createdAt: AT,
     updatedAt: AT,
     archivedAt: null,
-    settledOverride: thread.olderSettled ? "settled" : null,
-    settledAt: thread.olderSettled ? AT : null,
+    settledOverride: thread.olderSettled || thread.settled ? "settled" : null,
+    settledAt: thread.olderSettled || thread.settled ? (thread.settledAt ?? AT) : null,
     lastVisitedAt: AT,
     deletedAt: null,
     ...(thread.woke ? { snoozedAt: AT, snoozedUntil: WOKE_AT } : {}),
@@ -481,6 +498,30 @@ const handlers: Record<string, (input: never) => unknown> = {
     Effect.suspend(() => {
       dispatched.push(command);
       if (acceptCommands && !holdCommand(command)) {
+        if (
+          (command.type === "thread.settle" || command.type === "thread.unsettle") &&
+          shellSubscriber !== null
+        ) {
+          const settled = command.type === "thread.settle";
+          const updated = threads.map((thread) =>
+            thread.id !== command.threadId
+              ? thread
+              : settled
+                ? { ...thread, settled: true as const }
+                : omitSettled(thread),
+          );
+          threads = updated;
+          const changed = updated.find((thread) => thread.id === command.threadId);
+          sequence += 1;
+          return changed
+            ? Queue.offer(shellSubscriber, {
+                kind: "thread.updated",
+                sequence,
+                location: "active",
+                thread: shellOf(changed),
+              }).pipe(Effect.as({ sequence }))
+            : Effect.succeed({ sequence });
+        }
         if (command.type !== "thread.fork" || !command.sideChat || shellSubscriber === null)
           return Effect.succeed({ sequence: sequence + 1 });
         const fork: FakeThread = {
@@ -704,6 +745,24 @@ export async function rejectPendingCommand(message: string): Promise<void> {
 }
 
 /** Commands the app dispatched to the environment, oldest first. */
+type ThreadEvent = Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }>["event"];
+
+export async function emitThreadEvent(
+  threadId: ThreadId,
+  event: Pick<ThreadEvent, "type" | "payload">,
+): Promise<void> {
+  const queue = threadSubscribers.get(threadId);
+  if (!queue) throw new Error(`No live subscription for ${threadId}`);
+  sequence += 1;
+  await Effect.runPromise(
+    Queue.offer(queue, {
+      kind: "event",
+      sequence,
+      event: { ...event, id: EventId.make(`event-${sequence}`), threadId, occurredAt: AT },
+    } as OrchestrationV2ThreadStreamItem),
+  );
+}
+
 export function dispatchedCommands(): ReadonlyArray<OrchestrationV2Command> {
   return dispatched;
 }

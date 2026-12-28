@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   DEFAULT_KEYBINDINGS,
+  PERSISTED_DEFAULT_KEYBINDINGS,
   DEFAULT_RESOLVED_KEYBINDINGS,
   KEYBINDINGS_DEFAULTS_DIGEST,
   compileResolvedKeybindingsConfig,
@@ -377,5 +378,41 @@ describe("extractKeybindingOverrides", () => {
     const compactSidebarOverride = extractKeybindingOverrides(standardSidebarOverride);
     expect(compactSidebarOverride.map((rule) => rule.command)).toEqual(["sidebar.toggle"]);
     expect(mergeWithDefaultKeybindings(compactSidebarOverride)).toEqual(standardSidebarOverride);
+  });
+});
+
+describe("group tab jump defaults", () => {
+  it("binds mod+1 to mod+9 to the nth group tab on desktop while the strip is open, outside the terminal, the preview and the model picker", () => {
+    const rules = DEFAULT_KEYBINDINGS.filter((rule) => rule.command.startsWith("groupTab.jump."));
+    expect(rules.map((rule) => [rule.command, rule.key, rule.when])).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
+        `groupTab.jump.${n}`,
+        `mod+${n}`,
+        "groupTabsOpen && !terminalFocus && !previewFocus && !modelPickerOpen && isDesktop",
+      ]),
+    );
+  });
+
+  it("lists the group tab jumps after the thread jumps so the open strip takes the key", () => {
+    const commands = DEFAULT_KEYBINDINGS.map((rule) => rule.command);
+    expect(commands.indexOf("groupTab.jump.1")).toBeGreaterThan(commands.indexOf("thread.jump.1"));
+  });
+
+  it("keeps the thread jump defaults on the same keys", () => {
+    const threadJumps = DEFAULT_KEYBINDINGS.filter((rule) =>
+      rule.command.startsWith("thread.jump."),
+    );
+    expect(threadJumps.map((rule) => rule.key)).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `mod+${n}`),
+    );
+  });
+});
+
+describe("persisted default keybindings", () => {
+  it("are the defaults without the opt-in group tab jumps, in the same order", () => {
+    expect(PERSISTED_DEFAULT_KEYBINDINGS).toEqual(
+      DEFAULT_KEYBINDINGS.filter((rule) => !rule.command.startsWith("groupTab.jump.")),
+    );
+    expect(DEFAULT_KEYBINDINGS.length - PERSISTED_DEFAULT_KEYBINDINGS.length).toBe(9);
   });
 });

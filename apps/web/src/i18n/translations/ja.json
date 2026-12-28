@@ -24183,5 +24183,99 @@
   "4ad03c9432bfc532": "スレッドの下にサブエージェントを表示",
   "79f74730c0b17def": "スレッドの下のサブエージェント表示をデフォルトにリセット",
   "a02df8bc336ce426": "サイドバーで、スレッドのサブエージェントをそのカードの下に一覧表示します。",
-  "7c8d6c0794053489": "サブエージェント 子 委任 ツリー 入れ子 スレッド サイドバー カード subagents"
+  "7c8d6c0794053489": "サブエージェント 子 委任 ツリー 入れ子 スレッド サイドバー カード subagents",
+  "2f9f7ad215e38cfe": ["Discard draft: ", ["title"]],
+  "dec9d2595db83eaf": ["Settle chat: ", ["title"]],
+  "86ef51d306bffae7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " more session"],
+        "other": [["count"], " more sessions"]
+      }
+    ]
+  ],
+  "3f812777d44eab5e": ["Unsettle chat: ", ["title"]],
+  "c0fdec02e3c4dd8b": "Unsettle",
+  "8da2cb2319c96a81": "Discard",
+  "3bab8cca7f5d8f73": "Settle",
+  "d1fd8d94bcd1e5e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["group"], " · ", ["count"], " session"],
+        "other": [["group"], " · ", ["count"], " sessions"]
+      }
+    ]
+  ],
+  "be0fe248b7107c31": "Move to another group",
+  "d33a3b95757a22ca": "グループのセッション",
+  "3006ef2318ff4ab1": ["Sessions in group ", ["group"]],
+  "455a2f9c01261a0f": "Claude セッション",
+  "88b379a35ad4bfe1": "Codex セッション",
+  "ce0a98405ea7988c": [
+    "Unsettled ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "2d2fc96a51cba60b": [
+    "Undid unsettle of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "79af6bf3a4ff1279": "Claude は未インストール",
+  "0f461e78ff95da4f": "Claude は利用できません",
+  "56966533b704eff2": "Codex は未インストール",
+  "b36c98e90f6a99e9": "Codex は利用できません",
+  "370eb422a810aa78": "Failed to undo unsettle",
+  "d9829ff416cd9e16": "メッセージを送信できませんでした",
+  "1e20a9e412c34905": "音声入力したテキストは下書きに残っています。",
+  "909a4325ee05fb85": ["Settled \"", ["title"], "\""],
+  "48d13bc9ce37be5e": "スレッドの操作",
+  "203cc24b4c3a6a01": "終了して送信",
+  "3fbfdc98bcf7e351": "Rename chat",
+  "91476e5113922511": "Chat title",
+  "89ac65c909b3e7e4": ["グループタブ: ジャンプ: ", ["n"]],
+  "95b07cec8e6afea1": "グループタブ",
+  "e2dee4908dec989e": "どこからでも終了して送信",
+  "086f82a8eddde4f1": "グループタブを既定値にリセット",
+  "742ded3c1479ddd9": "開いているチャットのグループをチャットヘッダーのタブとして表示し、mod+1〜mod+9 で切り替えます。サイドバーにはグループごとの新規セッションメニュー、並べ替え、カードのドラッグ、「その他」内の「完了」が加わります。",
+  "ddc2fa882cc17b4a": "どこからでも終了して送信を既定値にリセット",
+  "bc836942d7b82498": "音声入力中のチャットをサイドバーで示し、フローティングの録音ピルに「終了して送信」を追加します。別のチャットを開いた後でもメッセージが送信されます。",
+  "3b075a85c1df8db6": "チャット グループ タブ ヘッダー ストリップ 完了 その他 新規セッション プラス ドラッグ カード 並べ替え ショートカット",
+  "ed9398c408e74777": "音声入力 ボイス 録音 マーク サイドバー フローティング 終了 送信 別のチャット",
+  "cff39bc1fb609322": "Sort",
+  "e3a2cab7d6be085f": "By group",
+  "063078e9c84e928c": "Recently settled",
+  "b53fe751b5b26f97": "Most recent",
+  "f5aa32214c66553e": "グループなしで新しいチャット",
+  "51132ea7f7d6b719": "Collapse group",
+  "2be364bec60ff861": "Expand group",
+  "8826f152c05f3d42": "Expand folder",
+  "06df9d62810879ab": "Collapse folder",
+  "84ffe4dbcacecbd1": "録音中",
+  "28d8ac7aab9aeb14": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unsettled,",
+        "other": ["Unsettled ", ["count"], ","]
+      }
+    ]
+  ]
 }
