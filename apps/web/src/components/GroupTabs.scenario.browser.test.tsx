@@ -3,7 +3,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { type Locator, page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
@@ -70,6 +70,12 @@ async function mountAt(threadId: string, groupTabsEnabled = true) {
   return { router, app: await render(<AppRoot router={router} />, { router: false }) };
 }
 
+// The sidebar ignores pointer presses on a row the initial load just moved; keys always land.
+async function pressEnterOn(target: Locator) {
+  await act(() => target.element().focus());
+  await userEvent.keyboard("{Enter}");
+}
+
 it("keeps the header, status row and group headers as they were while group tabs are off", async () => {
   using _env = installFakeEnvironment([...retro, obsidian, obsidianNotes], {
     acceptCommands: true,
@@ -92,10 +98,10 @@ it("keeps the header, status row and group headers as they were while group tabs
   expect(document.querySelector("[data-sidebar-toggle-for]")).toBeNull();
 
   const retroHeader = page.getByRole("button", { name: /^Retro/ });
-  await userEvent.click(retroHeader);
+  await pressEnterOn(retroHeader);
   await expect.element(retroHeader).toHaveAttribute("aria-expanded", "false");
   expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/retro-1`);
-  await userEvent.click(retroHeader);
+  await pressEnterOn(retroHeader);
   await expect.element(retroHeader).toHaveAttribute("aria-expanded", "true");
 
   await userEvent.click(page.getByRole("button", { name: "New chat in group" }).first());
@@ -180,7 +186,7 @@ it("opens the group's latest session from its name in the sidebar", async () => 
   });
   const { router, app } = await mountAt("mac-1");
   await using _app = app;
-  await userEvent.click(page.getByRole("button", { name: /^Retro/ }));
+  await pressEnterOn(page.getByRole("button", { name: /^Retro/ }));
   await vi.waitFor(() =>
     expect(router.state.location.pathname).toMatch(new RegExp(`^/${ENVIRONMENT_ID}/retro-`)),
   );
